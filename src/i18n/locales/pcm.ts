@@ -25,6 +25,7 @@ export const pcm: Translations = {
     lastSeen: "Last see {{time}}",
   },
   errors: {
+    EMAIL_DISPOSABLE: "Use your own email, no be temporary one.",
     PHONE_TAKEN: "Another account dey use that number.",
     EMAIL_TAKEN: "Another account dey use that email.",
     EMAIL_UNAVAILABLE: "Email no dey work now. Try later.",
@@ -82,6 +83,7 @@ export const pcm: Translations = {
     contactsPermission: "Allow contacts make you find your padi dem.",
   },
   auth: {
+    next: "Next",
     countryPick: "Country: {{country}}, +{{dial}}. Change am",
     countrySearch: "Find country or code",
     countryNone: "No country match.",
@@ -1529,5 +1531,18 @@ export const pcm: Translations = {
       credits: "Coins",
       home: "Home",
     },
+  },
+  signupEmail: {
+    title: "Confirm your email",
+    subtitle: "We go send 6-digit code. Your email dey protect your account and e go dey collect important message.",
+    email: "Email",
+    why: "One email for one account. We no dey show am to anybody.",
+    sendCode: "Send code",
+    sentTo: "Put the code wey we send to {{email}}.",
+    code: "6-digit code",
+    verify: "Confirm email",
+    checkSpam: "You no see am? Check spam or promotions.",
+    changeEmail: "Change email",
+    verified: "Email don confirm",
   },
 };

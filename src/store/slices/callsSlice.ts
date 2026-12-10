@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 import type { LocalErrorCode } from '@/i18n';
 import { api } from '@/services/api';
@@ -28,7 +28,13 @@ export const fetchCalls = createAsyncThunk<CallRecord[], void, ThunkConfig>(
 const callsSlice = createSlice({
   name: 'calls',
   initialState,
-  reducers: { resetCalls: () => initialState },
+  reducers: {
+    /** Call history saved on the phone, shown at launch until the server copy arrives. */
+    callsHydrated(state, action: PayloadAction<CallRecord[]>) {
+      if (state.items.length === 0) state.items = action.payload;
+    },
+    resetCalls: () => initialState,
+  },
   extraReducers: (builder) => {
     builder
       .addCase(fetchCalls.pending, (state) => {
@@ -46,5 +52,5 @@ const callsSlice = createSlice({
   },
 });
 
-export const { resetCalls } = callsSlice.actions;
+export const { callsHydrated, resetCalls } = callsSlice.actions;
 export default callsSlice.reducer;

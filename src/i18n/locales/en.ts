@@ -23,6 +23,7 @@ export const en = {
     lastSeen: 'Last seen {{time}}',
   },
   errors: {
+    EMAIL_DISPOSABLE: "Use your own email, not a temporary one.",
     PHONE_TAKEN: "Another account uses that number.",
     EMAIL_TAKEN: "Another account uses that email.",
     EMAIL_UNAVAILABLE: "Email isn't available right now. Try again later.",
@@ -80,6 +81,7 @@ export const en = {
     contactsPermission: 'Allow contacts access to find your friends.',
   },
   auth: {
+    next: "Next",
     countryPick: "Country: {{country}}, +{{dial}}. Change",
     countrySearch: "Search country or code",
     countryNone: "No country matches.",
@@ -1527,6 +1529,19 @@ export const en = {
       credits: "Coins",
       home: "Home",
     },
+  },
+  signupEmail: {
+    title: "Verify your email",
+    subtitle: "We'll send a 6-digit code. Your email keeps your account safe and gets important account messages.",
+    email: "Email",
+    why: "One email per account. We never show it to other people.",
+    sendCode: "Send code",
+    sentTo: "Enter the code we sent to {{email}}.",
+    code: "6-digit code",
+    verify: "Verify email",
+    checkSpam: "No email? Check your spam or promotions folder.",
+    changeEmail: "Change email",
+    verified: "Email verified",
   },
 };
 

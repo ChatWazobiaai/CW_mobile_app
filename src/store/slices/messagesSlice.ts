@@ -23,6 +23,8 @@ interface MessagesState {
   /** Messages per conversation, oldest first. */
   byConversation: Record<string, Message[]>;
   loading: Record<string, boolean>;
+  /** Loading older messages (scrolling up), as opposed to refreshing the newest. */
+  loadingOlder: Record<string, boolean>;
   hasMore: Record<string, boolean>;
   errors: Record<string, LocalErrorCode | null>;
   /** Unsent messages by messageId; `failed` marks the ones waiting for a manual retry. */
@@ -34,6 +36,7 @@ interface MessagesState {
 const initialState: MessagesState = {
   byConversation: {},
   loading: {},
+  loadingOlder: {},
   hasMore: {},
   errors: {},
   outbox: {},
@@ -251,17 +254,26 @@ const messagesSlice = createSlice({
     messageLanguageChosen(state, action: PayloadAction<{ messageId: string; language: string }>) {
       state.languageOverrides[action.payload.messageId] = action.payload.language;
     },
+    /** Messages saved on the phone, shown the moment a chat opens; the server copy replaces them. */
+    messagesHydrated(state, action: PayloadAction<{ messagesArrayID: string; messages: Message[]; overrides: Record<string, string> }>) {
+      const { messagesArrayID, messages, overrides } = action.payload;
+      if ((state.byConversation[messagesArrayID]?.length ?? 0) > 0) return; // Already loaded live.
+      state.byConversation[messagesArrayID] = [...messages].sort(byTime);
+      for (const [id, language] of Object.entries(overrides)) state.languageOverrides[id] ??= language;
+    },
     resetMessages: () => initialState,
   },
   extraReducers: (builder) => {
     builder
       .addCase(fetchMessages.pending, (state, action) => {
         state.loading[action.meta.arg.messagesArrayID] = true;
+        state.loadingOlder[action.meta.arg.messagesArrayID] = action.meta.arg.older === true;
         state.errors[action.meta.arg.messagesArrayID] = null;
       })
       .addCase(fetchMessages.fulfilled, (state, action) => {
         const { messagesArrayID, messages, older } = action.payload;
         state.loading[messagesArrayID] = false;
+        state.loadingOlder[messagesArrayID] = false;
         state.hasMore[messagesArrayID] = messages.length >= PAGE_SIZE;
         const merged = new Map<string, Message>();
         const existing = state.byConversation[messagesArrayID] ?? [];
@@ -271,14 +283,20 @@ const messagesSlice = createSlice({
         } else {
           // A fresh load replaces the server copy but keeps messages still in the outbox.
           for (const message of existing) if (state.outbox[message.messageId]) merged.set(message.messageId, message);
+          const existingById = new Map(existing.map((message) => [message.messageId, message]));
           const kept = existing.filter((message) => message.timestamp < (messages[0]?.timestamp ?? Infinity));
           for (const message of kept) merged.set(message.messageId, message);
-          for (const message of messages) merged.set(message.messageId, message);
+          for (const message of messages) {
+            // Keep translations already on the phone that the server copy lacks.
+            const before = existingById.get(message.messageId);
+            merged.set(message.messageId, before ? { ...message, translations: { ...before.translations, ...message.translations } } : message);
+          }
         }
         state.byConversation[messagesArrayID] = [...merged.values()].sort(byTime);
       })
       .addCase(fetchMessages.rejected, (state, action) => {
         state.loading[action.meta.arg.messagesArrayID] = false;
+        state.loadingOlder[action.meta.arg.messagesArrayID] = false;
         state.errors[action.meta.arg.messagesArrayID] = action.payload ?? 'UNKNOWN';
       })
       .addCase(sendMessage.fulfilled, (state, action) => {
@@ -292,5 +310,5 @@ const messagesSlice = createSlice({
   },
 });
 
-export const { messageReceived, messageDeleted, messageOpened, messageStatusChanged, messageLanguageChosen, resetMessages } = messagesSlice.actions;
+export const { messageReceived, messageDeleted, messageOpened, messageStatusChanged, messageLanguageChosen, messagesHydrated, resetMessages } = messagesSlice.actions;
 export default messagesSlice.reducer;
