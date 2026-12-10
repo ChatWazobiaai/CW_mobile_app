@@ -1,0 +1,542 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Camera, Images, Languages, Paperclip, PencilLine, Plus, Trash2 } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  FlatList,
+  Image,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+
+import { AttachmentTile, type Tile } from '@/components/assistant/AttachmentTiles';
+import { TypingBubbles } from '@/components/assistant/TypingBubbles';
+import { Composer } from '@/components/chat/Composer';
+import { ImageViewer } from '@/components/chat/ImageViewer';
+import { LanguageSheet } from '@/components/LanguagePicker';
+import { BoldText, IconButton, MediumText, ProgressBar, RegularText, Screen } from '@/components/ui';
+import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
+import { useLanguageName } from '@/hooks/useLanguageName';
+import { usePickMedia, type PickedMedia } from '@/hooks/usePickMedia';
+import { useDialog } from '@/providers/DialogProvider';
+import { useToast } from '@/providers/ToastProvider';
+import { api, toApiError } from '@/services/api';
+import { uploadFile } from '@/services/uploads';
+import { colors, radius } from '@/theme';
+import type { AssistantAttachment, AssistantMessage, AssistantThread } from '@/types/shared';
+
+const avatar = require('../../assets/images/ai.png');
+
+const MAX_ATTACHMENTS = 4;
+const REPLY_LANGUAGE_KEY = 'auntySabi.replyLanguage';
+
+/** Bubble tiles for sent attachments; local previews stand in until the server copy arrives. */
+const toTiles = (messageId: string, attachments: AssistantAttachment[]): Tile[] =>
+  attachments.map((item, index) => ({
+    key: `${messageId}-${index}`,
+    kind: item.kind,
+    preview: item.kind === 'image' ? item.url : item.posterUrl,
+    durationMs: item.durationMs,
+  }));
+
+export default function AssistantScreen() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const dialog = useDialog();
+  const [threads, setThreads] = useState<AssistantThread[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [loading, setLoading] = useState(true);
+  /** The topic waiting on a reply, so switching tabs mid-answer does not mix conversations. */
+  const [thinkingIn, setThinkingIn] = useState<string | null>(null);
+  const thinking = thinkingIn !== null && thinkingIn === activeId;
+  const activeRef = useRef<string | null>(null);
+  activeRef.current = activeId;
+  const [draft, setDraft] = useState('');
+  const [picked, setPicked] = useState<PickedMedia[]>([]);
+  const [replyLanguage, setReplyLanguage] = useState<string | null>(null);
+  const [choosingLanguage, setChoosingLanguage] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const list = useRef<FlatList<AssistantMessage>>(null);
+  const keyboardVisible = useKeyboardVisible();
+  const pickMedia = usePickMedia();
+  const languageName = useLanguageName();
+
+  useEffect(() => {
+    void AsyncStorage.getItem(REPLY_LANGUAGE_KEY).then((stored) => setReplyLanguage(stored || null));
+  }, []);
+
+  const chooseReplyLanguage = (code: string | null) => {
+    setReplyLanguage(code);
+    setChoosingLanguage(false);
+    void (code ? AsyncStorage.setItem(REPLY_LANGUAGE_KEY, code) : AsyncStorage.removeItem(REPLY_LANGUAGE_KEY));
+  };
+
+  const openLanguageMenu = () => {
+    dialog.show({
+      title: t('assistant.replyLanguage'),
+      message: t('assistant.replyLanguageHint'),
+      actions: [
+        { label: t('assistant.autoLanguage'), onPress: () => chooseReplyLanguage(null) },
+        { label: t('assistant.chooseLanguage'), icon: <Languages size={18} color={colors.white} />, onPress: () => setChoosingLanguage(true) },
+        { label: t('common.cancel'), style: 'cancel' },
+      ],
+    });
+  };
+
+  const addMedia = async (source: 'library' | 'camera') => {
+    const room = MAX_ATTACHMENTS - picked.length;
+    if (room <= 0) {
+      toast.show(t('assistant.attachLimit', { count: MAX_ATTACHMENTS }), 'warning');
+      return;
+    }
+    const media = await pickMedia(source, room);
+    if (media.length > 0) setPicked((current) => [...current, ...media].slice(0, MAX_ATTACHMENTS));
+  };
+
+  const chooseMedia = () => {
+    dialog.show({
+      title: t('assistant.attach'),
+      actions: [
+        { label: t('chat.camera'), icon: <Camera size={18} color={colors.white} />, onPress: () => void addMedia('camera') },
+        { label: t('assistant.library'), icon: <Images size={18} color={colors.white} />, onPress: () => void addMedia('library') },
+        { label: t('common.cancel'), style: 'cancel' },
+      ],
+    });
+  };
+
+  const openAttachment = (attachment: AssistantAttachment) => {
+    if (attachment.kind === 'image') setViewing(attachment.url);
+    else void Linking.openURL(attachment.url);
+  };
+
+  const openThread = useCallback(
+    async (threadId: string) => {
+      setActiveId(threadId);
+      setMessages([]);
+      setLoading(true);
+      try {
+        const history = await api.assistantHistory(threadId);
+        if (activeRef.current === threadId) setMessages(history);
+      } catch (error) {
+        toast.showError(toApiError(error).code);
+      } finally {
+        if (activeRef.current === threadId) setLoading(false);
+      }
+    },
+    [toast],
+  );
+
+  useEffect(() => {
+    api
+      .assistantThreads()
+      .then((list) => {
+        setThreads(list);
+        if (list[0]) void openThread(list[0]._id);
+      })
+      .catch((error: unknown) => {
+        setLoading(false);
+        toast.showError(toApiError(error).code);
+      });
+  }, [openThread, toast]);
+
+  const upsertThread = (thread: AssistantThread) =>
+    setThreads((current) => [thread, ...current.filter((item) => item._id !== thread._id)]);
+
+  const newTopic = async () => {
+    try {
+      const thread = await api.createAssistantThread();
+      upsertThread(thread);
+      setPicked([]);
+      setDraft('');
+      void openThread(thread._id);
+    } catch (error) {
+      toast.showError(toApiError(error).code);
+    }
+  };
+
+  const renameTopic = (thread: AssistantThread) => {
+    dialog.show({
+      title: t('assistant.renameTopic'),
+      input: { placeholder: t('assistant.topicName'), defaultValue: thread.title, maxLength: 60 },
+      actions: [
+        {
+          label: t('common.save'),
+          onPress: (title) => {
+            if (!title) return;
+            api
+              .renameAssistantThread(thread._id, title)
+              .then((renamed) => setThreads((current) => current.map((item) => (item._id === renamed._id ? renamed : item))))
+              .catch((error: unknown) => toast.showError(toApiError(error).code));
+          },
+        },
+        { label: t('common.cancel'), style: 'cancel' },
+      ],
+    });
+  };
+
+  const deleteTopic = (thread: AssistantThread) => {
+    dialog.confirm({
+      title: t('assistant.deleteTopic'),
+      message: t('assistant.deleteTopicConfirm', { name: thread.title || t('assistant.newTopic') }),
+      confirmLabel: t('common.delete'),
+      onConfirm: () => {
+        api
+          .deleteAssistantThread(thread._id)
+          .then((remaining) => {
+            setThreads(remaining);
+            if (thread._id === activeRef.current && remaining[0]) void openThread(remaining[0]._id);
+          })
+          .catch((error: unknown) => toast.showError(toApiError(error).code));
+      },
+    });
+  };
+
+  const topicMenu = (thread: AssistantThread) => {
+    dialog.show({
+      title: thread.title || t('assistant.newTopic'),
+      actions: [
+        { label: t('assistant.renameTopic'), icon: <PencilLine size={18} color={colors.white} />, onPress: () => renameTopic(thread) },
+        { label: t('assistant.deleteTopic'), style: 'destructive', onPress: () => deleteTopic(thread) },
+        { label: t('common.cancel'), style: 'cancel' },
+      ],
+    });
+  };
+
+  const ask = async (text: string) => {
+    const question = text.trim();
+    const media = picked;
+    const threadId = activeId;
+    if ((!question && media.length === 0) || thinkingIn !== null || !threadId) return;
+    const pending: AssistantMessage = {
+      _id: `pending-${Date.now()}`,
+      threadId,
+      role: 'user',
+      content: question,
+      attachments: media.map((item) => ({
+        kind: item.kind,
+        url: item.uri,
+        posterUrl: null,
+        durationMs: item.durationMs,
+        width: item.width,
+        height: item.height,
+      })),
+      createdAt: new Date().toISOString(),
+    };
+    setDraft('');
+    setPicked([]);
+    setThinkingIn(threadId);
+    setMessages((current) => [...current, pending]);
+    try {
+      const uploads = await Promise.all(media.map((item) => uploadFile(item.file, item.kind)));
+      const result = await api.askAssistant(
+        threadId,
+        question,
+        uploads.map((upload) => upload.path),
+        replyLanguage,
+      );
+      upsertThread(result.thread);
+      if (activeRef.current === threadId) {
+        setMessages((current) => [...current.filter((item) => item._id !== pending._id), ...result.messages]);
+      }
+    } catch (error) {
+      if (activeRef.current === threadId) {
+        setMessages((current) => current.filter((item) => item._id !== pending._id));
+        setDraft(question);
+        setPicked(media);
+      }
+      toast.showError(toApiError(error).code);
+    } finally {
+      setThinkingIn(null);
+    }
+  };
+
+  const confirmClear = () => {
+    dialog.confirm({
+      title: t('assistant.clear'),
+      message: t('assistant.clearConfirm'),
+      confirmLabel: t('common.delete'),
+      onConfirm: () => {
+        if (!activeId) return;
+        api
+          .clearAssistant(activeId)
+          .then(() => setMessages([]))
+          .catch((error: unknown) => toast.showError(toApiError(error).code));
+      },
+    });
+  };
+
+  const suggestions = [t('assistant.suggestion1'), t('assistant.suggestion2'), t('assistant.suggestion3')];
+
+  return (
+    <Screen edges={['top']}>
+      <View style={styles.header}>
+        <View style={styles.identity}>
+          <Image source={avatar} style={styles.avatar} />
+          <View>
+            <BoldText fontSize={18}>{t('assistant.title')}</BoldText>
+            <RegularText fontSize={12} color={colors.gray}>
+              {thinking ? t('assistant.thinking') : t('assistant.subtitle')}
+            </RegularText>
+          </View>
+        </View>
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('assistant.replyLanguage')}
+            onPress={openLanguageMenu}
+            style={({ pressed }) => [styles.languageChip, pressed ? styles.pressed : null]}
+          >
+            <Languages size={14} color={colors.white} />
+            <MediumText fontSize={12} color={colors.white} numberOfLines={1} style={styles.languageText}>
+              {replyLanguage ? languageName(replyLanguage) : t('assistant.autoShort')}
+            </MediumText>
+          </Pressable>
+          {messages.length > 0 ? (
+            <IconButton label={t('assistant.clear')} onPress={confirmClear} size={40}>
+              <Trash2 size={18} color={colors.white} />
+            </IconButton>
+          ) : null}
+        </View>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.topicsBar}
+        contentContainerStyle={styles.topics}
+      >
+        {threads.map((thread) => {
+          const active = thread._id === activeId;
+          return (
+            <Pressable
+              key={thread._id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              accessibilityHint={t('assistant.topicHint')}
+              onPress={() => !active && void openThread(thread._id)}
+              onLongPress={() => topicMenu(thread)}
+              delayLongPress={350}
+              style={({ pressed }) => [styles.topic, active ? styles.topicActive : null, pressed ? styles.pressed : null]}
+            >
+              <MediumText fontSize={13} color={active ? colors.black : colors.white} numberOfLines={1}>
+                {thread.title || t('assistant.newTopic')}
+              </MediumText>
+              {thinkingIn === thread._id && !active ? <View style={styles.topicDot} /> : null}
+            </Pressable>
+          );
+        })}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('assistant.newTopic')}
+          onPress={() => void newTopic()}
+          style={({ pressed }) => [styles.topicAdd, pressed ? styles.pressed : null]}
+        >
+          <Plus size={16} color={colors.white} />
+        </Pressable>
+      </ScrollView>
+
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior="padding"
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+      >
+        {loading ? (
+          <View style={styles.center}>
+            <ProgressBar style={{ width: 120 }} accessibilityLabel={t('common.loading')} />
+          </View>
+        ) : (
+          <FlatList
+            ref={list}
+            data={messages}
+            keyExtractor={(item) => item._id}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.list}
+            onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
+            ListEmptyComponent={
+              <View style={styles.empty}>
+                <Image source={avatar} style={styles.emptyAvatar} />
+                <BoldText fontSize={20} center>
+                  {t('assistant.emptyTitle')}
+                </BoldText>
+                <RegularText fontSize={14} color={colors.gray} center>
+                  {t('assistant.emptyBody')}
+                </RegularText>
+                <View style={styles.suggestions}>
+                  {suggestions.map((suggestion) => (
+                    <Pressable
+                      key={suggestion}
+                      accessibilityRole="button"
+                      onPress={() => void ask(suggestion)}
+                      style={styles.suggestion}
+                    >
+                      <MediumText fontSize={14} color={colors.primary}>
+                        {suggestion}
+                      </MediumText>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            }
+            ListFooterComponent={thinking ? <TypingBubbles label={t('assistant.thinking')} /> : undefined}
+            renderItem={({ item }) => {
+              const mine = item.role === 'user';
+              const tiles = toTiles(item._id, item.attachments);
+              return (
+                <View style={[styles.message, mine ? styles.mineAlign : styles.theirsAlign]}>
+                  {tiles.length > 0 ? (
+                    <View style={[styles.tiles, mine ? styles.tilesMine : null]}>
+                      {tiles.map((tile, index) => {
+                        const attachment = item.attachments[index]!;
+                        return (
+                          <AttachmentTile
+                            key={tile.key}
+                            tile={tile}
+                            size={tiles.length === 1 ? 200 : 118}
+                            label={t(tile.kind === 'video' ? 'assistant.video' : 'assistant.photo')}
+                            onPress={item._id.startsWith('pending-') ? undefined : () => openAttachment(attachment)}
+                          />
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                  {item.content ? (
+                    <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
+                      <MediumText fontSize={15} color={mine ? colors.black : colors.white} selectable>
+                        {item.content}
+                      </MediumText>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            }}
+          />
+        )}
+        <View style={[styles.composer, { paddingBottom: keyboardVisible ? 10 : 92 }]}>
+          {picked.length > 0 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tray}>
+              {picked.map((item, index) => (
+                <AttachmentTile
+                  key={`${item.uri}-${index}`}
+                  tile={{
+                    key: item.uri,
+                    kind: item.kind,
+                    preview: item.kind === 'image' ? item.uri : null,
+                    durationMs: item.durationMs,
+                  }}
+                  size={68}
+                  label={t(item.kind === 'video' ? 'assistant.video' : 'assistant.photo')}
+                  removeLabel={t('assistant.removeAttachment')}
+                  onRemove={() => setPicked((current) => current.filter((_, position) => position !== index))}
+                />
+              ))}
+            </ScrollView>
+          ) : null}
+          <Composer
+            value={draft}
+            onChangeText={setDraft}
+            canSendEmpty={picked.length > 0}
+            onSend={() => void ask(draft)}
+            placeholder={t('assistant.placeholder')}
+            sendLabel={t('common.send')}
+            busy={thinking}
+            left={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('assistant.attach')}
+                onPress={chooseMedia}
+                hitSlop={8}
+                style={styles.attach}
+              >
+                <Paperclip size={20} color={colors.gray} />
+              </Pressable>
+            }
+          />
+        </View>
+      </KeyboardAvoidingView>
+      <LanguageSheet
+        visible={choosingLanguage}
+        title={t('assistant.replyLanguage')}
+        selected={replyLanguage}
+        onChoose={(code) => chooseReplyLanguage(code)}
+        onClose={() => setChoosingLanguage(false)}
+      />
+      <ImageViewer url={viewing} onClose={() => setViewing(null)} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
+  identity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: 18,
+  },
+  avatar: { width: 40, height: 40, borderRadius: 20 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  list: { flexGrow: 1, paddingVertical: 12, gap: 10 },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 12 },
+  emptyAvatar: { width: 84, height: 84, borderRadius: 42, marginBottom: 6 },
+  suggestions: { alignSelf: 'stretch', gap: 8, marginTop: 14 },
+  suggestion: { backgroundColor: colors.primaryFaded, borderRadius: radius.lg, padding: 14 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  topicsBar: { flexGrow: 0, marginHorizontal: -16 },
+  topics: { gap: 8, paddingHorizontal: 16, paddingBottom: 6, alignItems: 'center' },
+  topic: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: 180,
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+  },
+  topicActive: { backgroundColor: colors.white },
+  topicDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.white },
+  topicAdd: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  languageChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: 130,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+  },
+  languageText: { flexShrink: 1 },
+  pressed: { opacity: 0.8 },
+  message: { maxWidth: '86%', gap: 6 },
+  mineAlign: { alignSelf: 'flex-end', alignItems: 'flex-end' },
+  theirsAlign: { alignSelf: 'flex-start', alignItems: 'flex-start' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, maxWidth: 242 },
+  tilesMine: { justifyContent: 'flex-end' },
+  bubble: { borderRadius: radius.xl, paddingHorizontal: 16, paddingVertical: 12 },
+  mine: { backgroundColor: colors.primary },
+  theirs: { backgroundColor: colors.card },
+  composer: { paddingTop: 8, gap: 8 },
+  tray: { gap: 8, paddingHorizontal: 2 },
+  attach: { paddingRight: 10, paddingBottom: 15 },
+});
