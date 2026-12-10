@@ -1533,6 +1533,7 @@ export const pcm: Translations = {
     },
   },
   signupEmail: {
+    codeTitle: "Check your email",
     title: "Confirm your email",
     subtitle: "We go send 6-digit code. Your email dey protect your account and e go dey collect important message.",
     email: "Email",

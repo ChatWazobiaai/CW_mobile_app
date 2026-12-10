@@ -1533,6 +1533,7 @@ export const ig: Translations = {
     },
   },
   signupEmail: {
+    codeTitle: "Lelee email gị",
     title: "Kwado email gị",
     subtitle: "Anyị ga-ezipu koodu nwere ọnụọgụ isii. Email gị na-echekwa akaụntụ gị ma na-enweta ozi dị mkpa.",
     email: "Email",

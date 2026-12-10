@@ -50,7 +50,7 @@ function useSessionRouting(ready: boolean): void {
     }
     // Every account needs a verified email, so nobody can open throwaway accounts.
     if (!hasEmail) {
-      if (segments[1] !== 'email') router.replace('/email');
+      if (segments[1] !== 'email' && segments[1] !== 'email-code') router.replace('/email');
       return;
     }
     if (inAuth) router.replace('/(tabs)');
