@@ -1534,6 +1534,7 @@ export const es: Translations = {
     },
   },
   signupEmail: {
+    codeTitle: "Revisa tu correo",
     title: "Verifica tu correo",
     subtitle: "Te enviaremos un código de 6 dígitos. Tu correo protege tu cuenta y recibe los avisos importantes.",
     email: "Correo",

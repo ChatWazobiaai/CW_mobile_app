@@ -1531,6 +1531,7 @@ export const en = {
     },
   },
   signupEmail: {
+    codeTitle: "Check your email",
     title: "Verify your email",
     subtitle: "We'll send a 6-digit code. Your email keeps your account safe and gets important account messages.",
     email: "Email",

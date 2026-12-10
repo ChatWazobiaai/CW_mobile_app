@@ -1533,6 +1533,7 @@ export const ha: Translations = {
     },
   },
   signupEmail: {
+    codeTitle: "Duba imel ɗinka",
     title: "Tabbatar da imel ɗinka",
     subtitle: "Za mu aiko lambar lamba shida. Imel ɗinka yana kare asusunka kuma yana karɓar muhimman saƙonni.",
     email: "Imel",

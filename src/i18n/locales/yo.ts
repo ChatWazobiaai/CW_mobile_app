@@ -1533,6 +1533,7 @@ export const yo: Translations = {
     },
   },
   signupEmail: {
+    codeTitle: "Wo ímeèlì rẹ",
     title: "Jẹ́rìí sí ímeèlì rẹ",
     subtitle: "A ó fi kóòdù oní-nọ́ńbà mẹ́fà ránṣẹ́. Ímeèlì rẹ ń dáàbò bo àkọọ́lẹ̀ rẹ, ó sì ń gba ìfiránṣẹ́ pàtàkì.",
     email: "Ímeèlì",

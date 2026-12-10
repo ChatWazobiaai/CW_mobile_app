@@ -1535,6 +1535,7 @@ export const de: Translations = {
     },
   },
   signupEmail: {
+    codeTitle: "Sieh in dein Postfach",
     title: "E-Mail bestätigen",
     subtitle: "Wir senden einen 6-stelligen Code. Deine E-Mail schützt dein Konto und bekommt wichtige Kontonachrichten.",
     email: "E-Mail",
