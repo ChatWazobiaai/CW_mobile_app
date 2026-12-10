@@ -14,6 +14,7 @@ export default function SplashRoute() {
   const router = useRouter();
   const status = useAppSelector((state) => state.user.status);
   const hasName = useAppSelector((state) => Boolean(state.user.user?.username?.trim()));
+  const hasEmail = useAppSelector((state) => Boolean(state.user.user?.email));
   const [elapsed, setElapsed] = useState(false);
 
   useEffect(() => {
@@ -25,8 +26,9 @@ export default function SplashRoute() {
     if (!elapsed || status === 'loading') return;
     if (status === 'guest') router.replace('/welcome');
     else if (!hasName) router.replace('/username');
+    else if (!hasEmail) router.replace('/email');
     else router.replace('/(tabs)');
-  }, [elapsed, hasName, router, status]);
+  }, [elapsed, hasEmail, hasName, router, status]);
 
   return (
     <Screen background={background}>

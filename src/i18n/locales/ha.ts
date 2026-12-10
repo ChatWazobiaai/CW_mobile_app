@@ -25,6 +25,7 @@ export const ha: Translations = {
     lastSeen: "An gani na ƙarshe {{time}}",
   },
   errors: {
+    EMAIL_DISPOSABLE: "Yi amfani da imel ɗinka, ba na wucin gadi ba.",
     PHONE_TAKEN: "Wani asusu yana amfani da wannan lamba.",
     EMAIL_TAKEN: "Wani asusu yana amfani da wannan imel.",
     EMAIL_UNAVAILABLE: "Imel ba ya samuwa yanzu.",
@@ -82,6 +83,7 @@ export const ha: Translations = {
     contactsPermission: "Ba da izinin lambobin sadarwa don samun abokanka.",
   },
   auth: {
+    next: "Gaba",
     countryPick: "Ƙasa: {{country}}, +{{dial}}. Canza",
     countrySearch: "Nemi ƙasa ko lamba",
     countryNone: "Babu ƙasar da ta dace.",
@@ -1529,5 +1531,18 @@ export const ha: Translations = {
       credits: "Tsabar kuɗi",
       home: "Gida",
     },
+  },
+  signupEmail: {
+    title: "Tabbatar da imel ɗinka",
+    subtitle: "Za mu aiko lambar lamba shida. Imel ɗinka yana kare asusunka kuma yana karɓar muhimman saƙonni.",
+    email: "Imel",
+    why: "Imel ɗaya ga asusu ɗaya. Ba ma nuna shi ga wasu.",
+    sendCode: "Aika lamba",
+    sentTo: "Shigar da lambar da muka aika zuwa {{email}}.",
+    code: "Lamba mai lambobi shida",
+    verify: "Tabbatar da imel",
+    checkSpam: "Ba ka samu ba? Duba spam ko promotions.",
+    changeEmail: "Canza imel",
+    verified: "An tabbatar da imel",
   },
 };

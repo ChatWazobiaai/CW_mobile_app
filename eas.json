@@ -9,7 +9,8 @@
       "distribution": "internal",
       "channel": "development",
       "env": {
-        "APP_ENV": "development"
+        "APP_ENV": "development",
+        "EXPO_PUBLIC_API_URL": "https://chatwazobia-server.onrender.com"
       },
       "android": {
         "buildType": "apk"
@@ -23,7 +24,7 @@
       "channel": "preview",
       "env": {
         "APP_ENV": "preview",
-        "EXPO_PUBLIC_API_URL": "http://localhost:1008"
+        "EXPO_PUBLIC_API_URL": "https://chatwazobia-server.onrender.com"
       },
       "ios": {
         "simulator": true
@@ -34,7 +35,7 @@
       "channel": "preview",
       "env": {
         "APP_ENV": "preview",
-        "EXPO_PUBLIC_API_URL": "http://10.0.2.2:1008"
+        "EXPO_PUBLIC_API_URL": "https://chatwazobia-server.onrender.com"
       },
       "android": {
         "buildType": "apk"
@@ -44,7 +45,8 @@
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "APP_ENV": "preview"
+        "APP_ENV": "preview",
+        "EXPO_PUBLIC_API_URL": "https://chatwazobia-server.onrender.com"
       },
       "android": {
         "buildType": "apk"
@@ -58,7 +60,8 @@
       "channel": "production",
       "autoIncrement": true,
       "env": {
-        "APP_ENV": "production"
+        "APP_ENV": "production",
+        "EXPO_PUBLIC_API_URL": "https://chatwazobia-server.onrender.com"
       },
       "android": {
         "buildType": "app-bundle"

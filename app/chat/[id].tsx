@@ -92,9 +92,11 @@ import {
   fetchMessages,
   messageLanguageChosen,
   messageReceived,
+  messagesHydrated,
   retryMessage,
   sendMessage,
 } from "@/store/slices/messagesSlice";
+import { loadCachedMessages, saveCachedMessages } from "@/services/messageCache";
 import { setTranslationOn } from "@/store/slices/preferencesSlice";
 import { colors, radius } from "@/theme";
 import {
@@ -116,6 +118,8 @@ import { unblockUser, useBlocked } from "@/hooks/useModeration";
 const background = require("../../assets/images/chatimage.png");
 const NO_MESSAGES: Message[] = [];
 const AUTO_TRANSLATE_WINDOW = 30;
+/** Messages already sent for automatic translation this session, so reopening a chat never asks twice. */
+const autoRequested = new Set<string>();
 const TYPING_IDLE_MS = 2500;
 
 function sourceText(message: Message): string {
@@ -154,6 +158,9 @@ export default function ChatScreen() {
   const overrides = useAppSelector((state) => state.messages.languageOverrides);
   const loading = useAppSelector(
     (state) => state.messages.loading[messagesArrayID] === true,
+  );
+  const loadingOlder = useAppSelector(
+    (state) => state.messages.loadingOlder[messagesArrayID] === true,
   );
   const hasMore = useAppSelector(
     (state) => state.messages.hasMore[messagesArrayID] === true,
@@ -246,8 +253,9 @@ export default function ChatScreen() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [area, setArea] = useState({ width: 0, height: 0 });
 
-  const requestedTranslations = useRef(new Set<string>());
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** False until the saved copy is read, so an empty first render never overwrites it. */
+  const cacheReady = useRef(false);
   const typingSent = useRef(false);
 
   // ── Conversation lifecycle ──────────────────────────────────────────────
@@ -258,7 +266,13 @@ export default function ChatScreen() {
     socket.emit("joinGroup", { groupId: messagesArrayID });
     socket.emit("markRead", { groupId: messagesArrayID });
     dispatch(conversationRead(messagesArrayID));
-    void dispatch(fetchMessages({ messagesArrayID }));
+    // Show what is saved on the phone at once, already translated; the server copy then refreshes it.
+    cacheReady.current = false;
+    void loadCachedMessages(userId, messagesArrayID).then((cached) => {
+      if (cached) dispatch(messagesHydrated({ messagesArrayID, ...cached }));
+      cacheReady.current = true;
+      void dispatch(fetchMessages({ messagesArrayID }));
+    });
     return () => {
       setActiveConversation(null);
       if (typingSent.current)
@@ -275,14 +289,23 @@ export default function ChatScreen() {
     if (peerId) void dispatch(openConversation({ userId: peerId }));
   }, [conversation, dispatch, messagesArrayID, userId]);
 
+  // Keep the newest messages (and their translations) on the phone, a moment after they settle.
+  useEffect(() => {
+    if (!userId || !messagesArrayID || !cacheReady.current) return undefined;
+    const timer = setTimeout(() => void saveCachedMessages(userId, messagesArrayID, messages, overrides), 800);
+    return () => clearTimeout(timer);
+  }, [messages, messagesArrayID, overrides, userId]);
+
   // ── Translation ─────────────────────────────────────────────────────────
   const requestTranslation = useCallback(
     async (
       message: Message,
       silent: boolean,
       language: string = targetLanguage,
+      spinner: boolean = !silent,
     ) => {
-      setTranslating((current) => ({ ...current, [message.messageId]: true }));
+      // Only translations the person asks for show a spinner; automatic ones fill in quietly.
+      if (spinner) setTranslating((current) => ({ ...current, [message.messageId]: true }));
       try {
         const updated = await withAck<Message>(
           (ack) =>
@@ -307,21 +330,30 @@ export default function ChatScreen() {
     [dispatch, targetLanguage, toast],
   );
 
+  // The language this chat opened with; a change made here is the person's choice, so it shows progress.
+  const openedLanguage = useRef(targetLanguage);
+  const openedTranslationOn = useRef(translationOn);
   useEffect(() => {
     if (!translationOn || !userId) return;
+    const chosenNow = targetLanguage !== openedLanguage.current || !openedTranslationOn.current;
     for (const message of messages.slice(-AUTO_TRANSLATE_WINDOW)) {
       const key = `${message.messageId}:${targetLanguage}`;
       if (
         message.senderId === userId ||
         message.status === "pending" ||
         message.translations[targetLanguage] ||
+        message.deleteTrue ||
+        message.callLog ||
+        message.credits ||
+        message.profileCard ||
+        message.gameInvite ||
         !sourceText(message).trim() ||
-        requestedTranslations.current.has(key)
+        autoRequested.has(key)
       ) {
         continue;
       }
-      requestedTranslations.current.add(key);
-      void requestTranslation(message, true);
+      autoRequested.add(key);
+      void requestTranslation(message, true, targetLanguage, chosenNow);
     }
   }, [messages, requestTranslation, targetLanguage, translationOn, userId]);
 
@@ -1069,7 +1101,7 @@ export default function ChatScreen() {
               }
             }}
             ListFooterComponent={
-              loading && messages.length > 0 ? (
+              loadingOlder && messages.length > 0 ? (
                 <View style={styles.loader}>
                   <ProgressBar
                     style={{ width: 90, alignSelf: "center" }}

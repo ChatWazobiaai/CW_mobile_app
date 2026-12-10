@@ -6,7 +6,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'r
 import { BackTriangle, BoldText, RegularText, Screen } from '@/components/ui';
 import { colors } from '@/theme';
 
-export const AUTH_STEPS = 3;
+export const AUTH_STEPS = 4;
 
 interface AuthScaffoldProps {
   /** 1-based position in the sign-up flow. */

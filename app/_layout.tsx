@@ -33,6 +33,7 @@ function useSessionRouting(ready: boolean): void {
   const segments: string[] = useSegments();
   const status = useAppSelector((state) => state.user.status);
   const hasName = useAppSelector((state) => Boolean(state.user.user?.username?.trim()));
+  const hasEmail = useAppSelector((state) => Boolean(state.user.user?.email));
 
   useEffect(() => {
     if (!ready || status === 'loading') return;
@@ -47,8 +48,13 @@ function useSessionRouting(ready: boolean): void {
       if (segments[1] !== 'username') router.replace('/username');
       return;
     }
+    // Every account needs a verified email, so nobody can open throwaway accounts.
+    if (!hasEmail) {
+      if (segments[1] !== 'email') router.replace('/email');
+      return;
+    }
     if (inAuth) router.replace('/(tabs)');
-  }, [hasName, ready, router, segments, status]);
+  }, [hasEmail, hasName, ready, router, segments, status]);
 }
 
 function RootNavigator({ fontsReady }: { fontsReady: boolean }) {

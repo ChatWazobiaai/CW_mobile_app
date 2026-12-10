@@ -9,6 +9,8 @@ import type { User } from '@/types/shared';
 
 import { codeOf, type ThunkConfig } from '../helpers';
 import { verifyOtp } from './otpSlice';
+import { clearMessageCache } from '@/services/messageCache';
+import { clearSnapshots } from '@/services/snapshot';
 import { unregisterForPush } from '@/services/notifications';
 
 interface UserState {
@@ -52,6 +54,11 @@ export const updateProfile = createAsyncThunk<User, ProfileUpdate, ThunkConfig>(
   },
 );
 
+/** Saved chats and lists belong to this account; the next one on this phone must never see them. */
+async function clearLocalData(): Promise<void> {
+  await Promise.all([clearMessageCache(), clearSnapshots()]);
+}
+
 export const logoutUser = createAsyncThunk('user/logout', async () => {
   const refreshToken = getRefreshToken();
   // Stop pushes to this phone while the session can still prove who it is.
@@ -59,6 +66,7 @@ export const logoutUser = createAsyncThunk('user/logout', async () => {
   disconnectSocket();
   if (refreshToken) await api.logout(refreshToken).catch(() => undefined);
   await clearSession();
+  await clearLocalData();
 });
 
 /** Deletes the account and everything in it on the server, then signs out here. */
@@ -70,12 +78,14 @@ export const deleteAccount = createAsyncThunk<void, void, ThunkConfig>('user/del
   }
   disconnectSocket();
   await clearSession();
+  await clearLocalData();
 });
 
 /** Drops the local session without calling the server (refresh token rejected). */
 export const dropSession = createAsyncThunk('user/drop', async () => {
   disconnectSocket();
   await clearSession();
+  await clearLocalData();
 });
 
 const userSlice = createSlice({

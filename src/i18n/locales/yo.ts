@@ -25,6 +25,7 @@ export const yo: Translations = {
     lastSeen: "Ìgbà ìkẹyìn tí a rí i: {{time}}",
   },
   errors: {
+    EMAIL_DISPOSABLE: "Lo ímeèlì tìrẹ, kì í ṣe ti ìgbà díẹ̀.",
     PHONE_TAKEN: "Àkọọ́lẹ̀ míràn ń lo nọ́ńbà yẹn.",
     EMAIL_TAKEN: "Àkọọ́lẹ̀ míràn ń lo ímeèlì yẹn.",
     EMAIL_UNAVAILABLE: "Ímeèlì kò sí lọ́wọ́lọ́wọ́.",
@@ -82,6 +83,7 @@ export const yo: Translations = {
     contactsPermission: "Fún wa láàyè sí àwọn olùbásọ̀rọ̀ rẹ láti rí àwọn ọ̀rẹ́ rẹ.",
   },
   auth: {
+    next: "Tẹ̀síwájú",
     countryPick: "Orílẹ̀-èdè: {{country}}, +{{dial}}. Yí padà",
     countrySearch: "Wá orílẹ̀-èdè tàbí kóòdù",
     countryNone: "Kò sí orílẹ̀-èdè tó bá a mu.",
@@ -1529,5 +1531,18 @@ export const yo: Translations = {
       credits: "Owó",
       home: "Ilé",
     },
+  },
+  signupEmail: {
+    title: "Jẹ́rìí sí ímeèlì rẹ",
+    subtitle: "A ó fi kóòdù oní-nọ́ńbà mẹ́fà ránṣẹ́. Ímeèlì rẹ ń dáàbò bo àkọọ́lẹ̀ rẹ, ó sì ń gba ìfiránṣẹ́ pàtàkì.",
+    email: "Ímeèlì",
+    why: "Ímeèlì kan fún àkọọ́lẹ̀ kan. A kì í fi hàn àwọn ẹlòmíràn.",
+    sendCode: "Fi kóòdù ránṣẹ́",
+    sentTo: "Tẹ kóòdù tí a fi ránṣẹ́ sí {{email}}.",
+    code: "Kóòdù oní-nọ́ńbà mẹ́fà",
+    verify: "Jẹ́rìí sí ímeèlì",
+    checkSpam: "Kò dé? Wo inú spam tàbí promotions.",
+    changeEmail: "Yí ímeèlì padà",
+    verified: "A ti jẹ́rìí sí ímeèlì",
   },
 };

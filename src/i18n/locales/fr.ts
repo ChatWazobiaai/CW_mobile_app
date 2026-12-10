@@ -25,6 +25,7 @@ export const fr: Translations = {
     lastSeen: 'Vu(e) {{time}}',
   },
   errors: {
+    EMAIL_DISPOSABLE: "Utilisez votre propre e-mail, pas une adresse temporaire.",
     PHONE_TAKEN: "Un autre compte utilise ce numéro.",
     EMAIL_TAKEN: "Un autre compte utilise cet e-mail.",
     EMAIL_UNAVAILABLE: "L’e-mail n’est pas disponible pour le moment.",
@@ -82,6 +83,7 @@ export const fr: Translations = {
     contactsPermission: "Autorisez l'accès aux contacts pour retrouver vos amis.",
   },
   auth: {
+    next: "Suivant",
     countryPick: "Pays : {{country}}, +{{dial}}. Changer",
     countrySearch: "Rechercher un pays ou un indicatif",
     countryNone: "Aucun pays ne correspond.",
@@ -1531,5 +1533,18 @@ export const fr: Translations = {
       credits: "Pièces",
       home: "Accueil",
     },
+  },
+  signupEmail: {
+    title: "Vérifiez votre e-mail",
+    subtitle: "Nous envoyons un code à 6 chiffres. Votre e-mail protège votre compte et reçoit les messages importants.",
+    email: "E-mail",
+    why: "Un e-mail par compte. Nous ne le montrons jamais aux autres.",
+    sendCode: "Envoyer le code",
+    sentTo: "Saisissez le code envoyé à {{email}}.",
+    code: "Code à 6 chiffres",
+    verify: "Vérifier l’e-mail",
+    checkSpam: "Pas d’e-mail ? Regardez dans les spams ou promotions.",
+    changeEmail: "Changer d’e-mail",
+    verified: "E-mail vérifié",
   },
 };

@@ -25,6 +25,7 @@ export const ig: Translations = {
     lastSeen: "Ahụrụ ikpeazụ {{time}}",
   },
   errors: {
+    EMAIL_DISPOSABLE: "Jiri email nke gị, ọ bụghị nke nwa oge.",
     PHONE_TAKEN: "Akaụntụ ọzọ na-eji nọmba ahụ.",
     EMAIL_TAKEN: "Akaụntụ ọzọ na-eji email ahụ.",
     EMAIL_UNAVAILABLE: "Email adịghị ugbu a.",
@@ -82,6 +83,7 @@ export const ig: Translations = {
     contactsPermission: "Kwe ka anyị hụ kọntaktị gị ka ị chọta ndị enyi gị.",
   },
   auth: {
+    next: "Ọzọ",
     countryPick: "Obodo: {{country}}, +{{dial}}. Gbanwee",
     countrySearch: "Chọọ obodo ma ọ bụ koodu",
     countryNone: "Ọ dịghị obodo dabara.",
@@ -1529,5 +1531,18 @@ export const ig: Translations = {
       credits: "Mkpụrụ ego",
       home: "Ụlọ",
     },
+  },
+  signupEmail: {
+    title: "Kwado email gị",
+    subtitle: "Anyị ga-ezipu koodu nwere ọnụọgụ isii. Email gị na-echekwa akaụntụ gị ma na-enweta ozi dị mkpa.",
+    email: "Email",
+    why: "Otu email maka otu akaụntụ. Anyị anaghị egosi ya ndị ọzọ.",
+    sendCode: "Zipu koodu",
+    sentTo: "Tinye koodu anyị zigara {{email}}.",
+    code: "Koodu ọnụọgụ isii",
+    verify: "Kwado email",
+    checkSpam: "Ọ bịaghị? Lelee spam ma ọ bụ promotions.",
+    changeEmail: "Gbanwee email",
+    verified: "Ekwadoro email",
   },
 };

@@ -7,6 +7,10 @@ import messagesReducer from './slices/messagesSlice';
 import otpReducer from './slices/otpSlice';
 import preferencesReducer, { persistPreferences } from './slices/preferencesSlice';
 import userReducer from './slices/userSlice';
+import { callsHydrated } from './slices/callsSlice';
+import { contactsHydrated } from './slices/contactsSlice';
+import { conversationsHydrated } from './slices/conversationsSlice';
+import { loadSnapshot, saveSnapshot } from '@/services/snapshot';
 
 export const store = configureStore({
   reducer: {
@@ -28,4 +32,39 @@ store.subscribe(() => {
   const next = store.getState().preferences;
   if (next !== lastPreferences && next.hydrated) persistPreferences(next);
   lastPreferences = next;
+});
+
+// Chats list, contacts and calls: shown from the phone at launch, saved again as they change.
+let snapshotUser = '';
+let snapshotReady = false;
+let snapshotTimer: ReturnType<typeof setTimeout> | null = null;
+let lastLists: unknown[] = [];
+store.subscribe(() => {
+  const state = store.getState();
+  const userId = state.user.status === 'authenticated' ? (state.user.user?._id ?? '') : '';
+  if (userId !== snapshotUser) {
+    snapshotUser = userId;
+    snapshotReady = false;
+    if (snapshotTimer) clearTimeout(snapshotTimer);
+    if (!userId) return;
+    void loadSnapshot(userId).then((saved) => {
+      if (snapshotUser !== userId) return; // Signed out or switched account meanwhile.
+      if (saved) {
+        store.dispatch(conversationsHydrated(saved.conversations));
+        store.dispatch(contactsHydrated(saved.contacts));
+        store.dispatch(callsHydrated(saved.calls));
+      }
+      snapshotReady = true;
+    });
+    return;
+  }
+  if (!userId || !snapshotReady) return;
+  const lists = [state.conversations.items, state.contacts.items, state.calls.items];
+  if (lists.every((list, index) => list === lastLists[index])) return;
+  lastLists = lists;
+  if (snapshotTimer) clearTimeout(snapshotTimer);
+  snapshotTimer = setTimeout(() => {
+    const now = store.getState();
+    void saveSnapshot(userId, { conversations: now.conversations.items, contacts: now.contacts.items, calls: now.calls.items });
+  }, 1500);
 });

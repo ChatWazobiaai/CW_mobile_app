@@ -25,6 +25,7 @@ export const es: Translations = {
     lastSeen: 'Últ. vez {{time}}',
   },
   errors: {
+    EMAIL_DISPOSABLE: "Usa tu propio correo, no uno temporal.",
     PHONE_TAKEN: "Otra cuenta usa ese número.",
     EMAIL_TAKEN: "Otra cuenta usa ese correo.",
     EMAIL_UNAVAILABLE: "El correo no está disponible ahora.",
@@ -82,6 +83,7 @@ export const es: Translations = {
     contactsPermission: 'Permite el acceso a los contactos para encontrar a tus amigos.',
   },
   auth: {
+    next: "Siguiente",
     countryPick: "País: {{country}}, +{{dial}}. Cambiar",
     countrySearch: "Buscar país o prefijo",
     countryNone: "Ningún país coincide.",
@@ -1530,5 +1532,18 @@ export const es: Translations = {
       credits: "Monedas",
       home: "Inicio",
     },
+  },
+  signupEmail: {
+    title: "Verifica tu correo",
+    subtitle: "Te enviaremos un código de 6 dígitos. Tu correo protege tu cuenta y recibe los avisos importantes.",
+    email: "Correo",
+    why: "Un correo por cuenta. Nunca lo mostramos a otras personas.",
+    sendCode: "Enviar código",
+    sentTo: "Escribe el código que enviamos a {{email}}.",
+    code: "Código de 6 dígitos",
+    verify: "Verificar correo",
+    checkSpam: "¿No llegó? Revisa spam o promociones.",
+    changeEmail: "Cambiar correo",
+    verified: "Correo verificado",
   },
 };

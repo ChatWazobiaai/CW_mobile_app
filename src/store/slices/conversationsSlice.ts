@@ -82,6 +82,10 @@ const conversationsSlice = createSlice({
     conversationRemoved(state, action: PayloadAction<string>) {
       state.items = state.items.filter((item) => item.messagesArrayID !== action.payload);
     },
+    /** The list saved on the phone, shown at launch until the server copy arrives. */
+    conversationsHydrated(state, action: PayloadAction<Conversation[]>) {
+      if (state.items.length === 0) state.items = [...action.payload].sort(byRecency);
+    },
     resetConversations: () => initialState,
   },
   extraReducers: (builder) => {
@@ -106,6 +110,7 @@ const conversationsSlice = createSlice({
 });
 
 export const {
+  conversationsHydrated,
   conversationUpdated,
   conversationRemoved,
   conversationMessageChanged,

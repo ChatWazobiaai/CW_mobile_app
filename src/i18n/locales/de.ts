@@ -25,6 +25,7 @@ export const de: Translations = {
     lastSeen: 'Zuletzt online {{time}}',
   },
   errors: {
+    EMAIL_DISPOSABLE: "Nutze deine eigene E-Mail, keine Wegwerfadresse.",
     PHONE_TAKEN: "Ein anderes Konto nutzt diese Nummer.",
     EMAIL_TAKEN: "Ein anderes Konto nutzt diese E-Mail.",
     EMAIL_UNAVAILABLE: "E-Mail ist gerade nicht verfügbar.",
@@ -82,6 +83,7 @@ export const de: Translations = {
     contactsPermission: 'Erlaube den Zugriff auf Kontakte, um deine Freunde zu finden.',
   },
   auth: {
+    next: "Weiter",
     countryPick: "Land: {{country}}, +{{dial}}. Ändern",
     countrySearch: "Land oder Vorwahl suchen",
     countryNone: "Kein Land passt.",
@@ -1531,5 +1533,18 @@ export const de: Translations = {
       credits: "Münzen",
       home: "Start",
     },
+  },
+  signupEmail: {
+    title: "E-Mail bestätigen",
+    subtitle: "Wir senden einen 6-stelligen Code. Deine E-Mail schützt dein Konto und bekommt wichtige Kontonachrichten.",
+    email: "E-Mail",
+    why: "Eine E-Mail pro Konto. Wir zeigen sie nie anderen.",
+    sendCode: "Code senden",
+    sentTo: "Gib den Code ein, den wir an {{email}} gesendet haben.",
+    code: "6-stelliger Code",
+    verify: "E-Mail bestätigen",
+    checkSpam: "Keine E-Mail? Sieh im Spam- oder Werbeordner nach.",
+    changeEmail: "E-Mail ändern",
+    verified: "E-Mail bestätigt",
   },
 };

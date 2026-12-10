@@ -12,7 +12,7 @@ export default function UsernameScreen() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   // The root layout moves on to the home screen once the name is saved.
-  const { fields, button } = useProfileForm({ submitLabel: t('auth.finish') });
+  const { fields, button } = useProfileForm({ submitLabel: t('auth.next') });
   return (
     <AuthScaffold
       step={3}

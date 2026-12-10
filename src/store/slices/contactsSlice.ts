@@ -79,6 +79,10 @@ const contactsSlice = createSlice({
         }
       }
     },
+    /** Contacts saved on the phone, shown at launch until the server copy arrives. */
+    contactsHydrated(state, action: PayloadAction<ContactEntry[]>) {
+      if (state.items.length === 0) state.items = action.payload;
+    },
     resetContacts: () => initialState,
   },
   extraReducers: (builder) => {
@@ -105,5 +109,5 @@ const contactsSlice = createSlice({
   },
 });
 
-export const { contactsCleared, contactsUpdated, contactPresence, resetContacts } = contactsSlice.actions;
+export const { contactsHydrated, contactsCleared, contactsUpdated, contactPresence, resetContacts } = contactsSlice.actions;
 export default contactsSlice.reducer;
