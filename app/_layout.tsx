@@ -1,0 +1,122 @@
+import '@/i18n';
+
+import { useFonts } from 'expo-font';
+import { Stack, useRouter, useSegments } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Provider } from 'react-redux';
+
+import { usePushNotifications } from '@/hooks/usePushNotifications';
+import { CallProvider } from '@/providers/CallProvider';
+import { GroupCallProvider } from '@/providers/GroupCallProvider';
+import { DialogProvider } from '@/providers/DialogProvider';
+import { ScheduleProvider } from '@/providers/ScheduleProvider';
+import { SocketProvider } from '@/providers/SocketProvider';
+import { CreditsProvider } from '@/providers/CreditsProvider';
+import { StudioJobsProvider } from '@/providers/StudioJobsProvider';
+import { ToastProvider } from '@/providers/ToastProvider';
+import { store } from '@/store';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { fetchLanguages, hydratePreferences } from '@/store/slices/preferencesSlice';
+import { bootstrapSession } from '@/store/slices/userSlice';
+import { colors, fontFiles } from '@/theme';
+import { WarningWatcher } from '@/components/moderation/WarningWatcher';
+
+void SplashScreen.preventAutoHideAsync();
+
+/** Sends the user to the right area whenever the session state changes. */
+function useSessionRouting(ready: boolean): void {
+  const router = useRouter();
+  const segments: string[] = useSegments();
+  const status = useAppSelector((state) => state.user.status);
+  const hasName = useAppSelector((state) => Boolean(state.user.user?.username?.trim()));
+
+  useEffect(() => {
+    if (!ready || status === 'loading') return;
+    const area = segments[0];
+    const inAuth = area === '(auth)';
+    const atSplash = area === undefined;
+    if (status === 'guest') {
+      if (!inAuth && !atSplash) router.replace('/welcome');
+      return;
+    }
+    if (!hasName) {
+      if (segments[1] !== 'username') router.replace('/username');
+      return;
+    }
+    if (inAuth) router.replace('/(tabs)');
+  }, [hasName, ready, router, segments, status]);
+}
+
+function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
+  const dispatch = useAppDispatch();
+  const status = useAppSelector((state) => state.user.status);
+
+  useEffect(() => {
+    void dispatch(hydratePreferences());
+    void dispatch(bootstrapSession());
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (status === 'authenticated') void dispatch(fetchLanguages());
+  }, [dispatch, status]);
+
+  useEffect(() => {
+    if (fontsReady) void SplashScreen.hideAsync();
+  }, [fontsReady]);
+
+  useSessionRouting(fontsReady);
+  const hasName = useAppSelector((state) => Boolean(state.user.user?.username?.trim()));
+  usePushNotifications(fontsReady && status === 'authenticated' && hasName);
+
+  if (!fontsReady) return <View style={{ flex: 1, backgroundColor: colors.black }} />;
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.black },
+        animation: 'slide_from_right',
+      }}
+    >
+      <Stack.Screen name="index" options={{ animation: 'none' }} />
+      <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
+      <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+      <Stack.Screen name="call/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="browser" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+      <Stack.Screen name="group-call" options={{ animation: 'fade', gestureEnabled: false }} />
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(fontFiles);
+  return (
+    <Provider store={store}>
+      <SafeAreaProvider>
+        <StatusBar style="light" />
+        <ToastProvider>
+          <DialogProvider>
+            <SocketProvider>
+              <CallProvider>
+              <GroupCallProvider>
+                <ScheduleProvider>
+                  <StudioJobsProvider>
+                    <CreditsProvider>
+                      <RootNavigator fontsReady={fontsLoaded || fontError !== null} />
+                      <WarningWatcher />
+                    </CreditsProvider>
+                  </StudioJobsProvider>
+                </ScheduleProvider>
+              </GroupCallProvider>
+              </CallProvider>
+            </SocketProvider>
+          </DialogProvider>
+        </ToastProvider>
+      </SafeAreaProvider>
+    </Provider>
+  );
+}

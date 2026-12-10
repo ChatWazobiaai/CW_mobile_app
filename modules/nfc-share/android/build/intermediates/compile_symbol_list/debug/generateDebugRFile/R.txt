@@ -1,0 +1,2 @@
+int string nfc_share_description 0x0
+int xml nfc_share_apdu 0x0

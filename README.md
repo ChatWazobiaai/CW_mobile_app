@@ -1,106 +1,127 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# ChatWazobia (mobile app)
 
-# Getting Started
+Chat, voice notes, live translation and 1-to-1 voice/video calls. Built with Expo SDK 58, Expo Router and TypeScript. It talks to the ChatWazobia server in `../ChatWazobia-server`.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Requirements
 
-## Step 1: Start Metro
+- Node 20 or newer
+- The ChatWazobia server running (see its README)
+- Expo Go on a phone or simulator for everything except calls
+- A development build for calls (see "Calls need a development build")
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Run it
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+```bash
+npm install
+```
 
-```sh
-# Using npm
+```bash
 npm start
-
-# OR using Yarn
-yarn start
 ```
 
-## Step 2: Build and run your app
+Then press `i` for the iOS simulator, `a` for Android, or scan the QR code with Expo Go.
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+### Pointing the app at the server
 
-### Android
+Copy `.env.example` to `.env`.
 
-```sh
-# Using npm
-npm run android
+| Variable | Meaning |
+| --- | --- |
+| `EXPO_PUBLIC_API_URL` | Base URL of the server, for example `https://api.example.com`. Leave it empty in development and the app uses `http://<your computer's LAN IP>:1008`, taken from the Expo dev server host. |
 
-# OR using Yarn
-yarn android
+No API keys live in the app. The OpenAI key and Backblaze B2 storage keys stay on the server.
+
+Restart with `npm run start:clear` after changing `.env`.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm start` | Dev server for Expo Go |
+| `npm run start:clear` | Same, with a clean Metro cache |
+| `npm run start:dev-client` | Dev server for a development build |
+| `npm run ios` / `npm run android` | Open in Expo Go on a simulator or emulator |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run doctor` | `expo-doctor` |
+| `npm run build:dev:android` / `build:dev:ios` / `build:dev:all` | EAS development build (includes native WebRTC) |
+| `npm run build:simulator:ios` | Standalone iOS simulator app that talks to `http://localhost:1008` |
+| `npm run build:emulator:android` | Standalone Android emulator APK that talks to `http://10.0.2.2:1008` (the host computer) |
+| `npm run build:preview:android` / `build:preview:ios` | Internal test build |
+| `npm run build:prod:android` / `build:prod:ios` / `build:prod:all` | Store build |
+| `npm run submit:android` / `submit:ios` | Submit the production build |
+
+EAS profiles are in `eas.json`:
+
+- `development`: dev client (APK / iOS simulator); loads JavaScript from `npx expo start`.
+- `simulator`: standalone iOS simulator build; no dev server needed, only the API server on this Mac.
+- `emulator`: standalone Android emulator APK; `10.0.2.2` is how the emulator reaches this computer.
+- `preview`: internal build for real phones. It reads `EXPO_PUBLIC_API_URL` from the EAS `preview` environment, so set that first: `eas env:create --environment preview --name EXPO_PUBLIC_API_URL --value <your server URL> --visibility plaintext`.
+- `production`: store build (app bundle, auto-incremented version). It reads `EXPO_PUBLIC_API_URL` from the EAS `production` environment and must use `https://`.
+
+Test builds (every profile except `production`) allow plain `http://` on Android through `plugins/withCleartextTraffic.js`.
+
+### First-time EAS setup
+
+Sign in to the Expo account that should own the builds, then link the project (this adds `extra.eas.projectId` and `owner` to `app.json`):
+
+```bash
+eas logout
+eas login
+eas init
 ```
 
-### iOS
+## Calls need a development build
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+Calls use native WebRTC (`react-native-webrtc`), which Expo Go does not include. In Expo Go the call screen explains this instead of connecting. To test calls:
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
+```bash
+npm run build:dev:ios
 ```
 
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
+```bash
+npm run start:dev-client
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+Use `build:dev:android` for Android. Calls between phones on different networks also need a TURN relay configured on the server (`TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL`).
 
-```sh
-# Using npm
-npm run ios
+## Project layout
 
-# OR using Yarn
-yarn ios
+```
+app/                    Expo Router screens
+  (auth)/               welcome, phone, otp, username
+  (tabs)/               home, settings, Aunty Sabi (assistant)
+  chats/  chat/[id]     conversation list, new chat, a conversation
+  contacts/             contacts list, add a contact
+  user/[id]             another user's profile
+  calls/  call/[id]     call history, new call, the call screen
+  studio/               AI image studio
+  games/                "Coming soon" screen
+  settings/             profile, app language, Default Translate To, floating button
+src/
+  components/           UI kit, chat components, pickers
+  providers/            socket and call providers
+  services/             REST client, socket, uploads, contacts, audio
+  store/                Redux Toolkit slices
+  i18n/                 English, French, Spanish and German
+  theme/                colours, radius, fonts
+  types/shared.ts       types shared with the server
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+## Design rules
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+- Black, white and neutral grays only. Every colour comes from `src/theme/colors.ts`.
+- Flat: no shadows, no elevation, no italics.
+- Floating surfaces (tab bar, floating button and its menu, dialogs, toasts) use `Glass` from `src/components/ui`: Liquid Glass on iOS 26+, a system blur on earlier iOS, and a frosted semi-opaque fill on Android.
+- Icons come from `lucide-react-native` only.
+- All visible text goes through `src/i18n` and must exist in all four locale files.
 
-## Step 3: Modify your app
+## Features worth knowing
 
-Now that you have successfully run the app, let's make changes!
+- **Translation.** Settings → "Default Translate To" sets the language every incoming message is translated into. Each message has a language chip to pick a different language for that message only, and a "Show original / Show translation" toggle.
+- **Floating button.** In a chat, drag it anywhere; tap it to open voice call, video call, send a photo and hear the last message. Its size and visibility are in Settings → Preferences.
+- **Contacts.** Settings → Contacts asks for access to the phone's contacts, matches them against registered users and lists everyone else under "Invite". The add button saves a contact by name and number without touching the phone's address book. Long-press a manually added contact to remove it.
+- **Profile.** Tap the name or avatar at the top of a chat to open that person's profile.
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+## Testing without a second phone
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
-# CW_mobile_app
-# CW_mobile_app
-# CW_mobile_app
-# CW_mobile_app
-# CW_mobile_app
-# CW_mobile_app
-# CW_mobile_app
-# CW_mobile_app
-# CW_mobile_app
+The server has a scripted peer, "Ada Obi", that messages the signed-in number, sends a voice note, reacts and replies. See "Scripted peer" in the server README.

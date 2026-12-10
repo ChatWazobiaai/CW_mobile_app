@@ -1,0 +1,3 @@
+ai.chatwazobia.nfcshare
+string nfc_share_description
+xml nfc_share_apdu

@@ -1,0 +1,362 @@
+import { Camera, Mic, Phone, Video, Volume2, type LucideIcon } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import { colors } from '@/theme';
+
+export type FloatingAction = 'voiceCall' | 'videoCall' | 'speaker' | 'camera';
+
+interface FloatingMenuProps {
+  /** 0..5 from the "Preference Size" setting. */
+  size: number;
+  labels: Record<FloatingAction | 'open' | 'close', string>;
+  onAction: (action: FloatingAction) => void;
+  /** Area the button may be dragged within. Omit for a fixed preview with the fan shown. */
+  bounds?: { width: number; height: number };
+}
+
+/** Petals from the start of the arc to its end (left to right when the fan opens upwards). */
+const ITEMS: { action: FloatingAction; icon: LucideIcon }[] = [
+  { action: 'voiceCall', icon: Phone },
+  { action: 'videoCall', icon: Video },
+  { action: 'speaker', icon: Volume2 },
+  { action: 'camera', icon: Camera },
+];
+
+const MARGIN = 12;
+const SPAN = 150;
+/** Degrees left empty between neighbouring petals. */
+const PETAL_GAP = 4;
+/** Finger travel below this is a tap; anything more is a drag. */
+const TAP_SLOP = 6;
+
+export function floatingMenuDiameter(size: number): number {
+  return 56 + Math.min(5, Math.max(0, size)) * 6;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+const rad = (degrees: number) => (degrees * Math.PI) / 180;
+
+interface FanLayout {
+  span: number;
+  inner: number;
+  outer: number;
+}
+
+/**
+ * Ring size for a button of this diameter and an arc of `span` degrees. A narrower arc moves the
+ * ring outwards so every petal keeps room for its icon.
+ */
+function layoutOf(diameter: number, span: number): FanLayout {
+  const inner = diameter / 2 + 8;
+  const thickness = Math.max(40, diameter * 0.72);
+  const petal = rad(span / ITEMS.length - PETAL_GAP);
+  /** Width a petal needs across its middle. */
+  const across = 50;
+  const middle = Math.max(inner + thickness / 2, across / petal);
+  return { span, inner: middle - thickness / 2, outer: middle + thickness / 2 };
+}
+
+const boxOf = (layout: FanLayout) => layout.outer * 2 + 8;
+
+/** An annular sector from `from` to `to` degrees (from > to), centred on (c, c). */
+function sectorPath(c: number, inner: number, outer: number, from: number, to: number): string {
+  const point = (r: number, a: number) => `${(c + r * Math.cos(rad(a))).toFixed(2)} ${(c - r * Math.sin(rad(a))).toFixed(2)}`;
+  return [
+    `M ${point(outer, from)}`,
+    `A ${outer} ${outer} 0 0 1 ${point(outer, to)}`,
+    `L ${point(inner, to)}`,
+    `A ${inner} ${inner} 0 0 0 ${point(inner, from)}`,
+    'Z',
+  ].join(' ');
+}
+
+/**
+ * Where the fan opens for a button centred at (cx, cy): upwards unless the button is near the top,
+ * with the button nudged away from the edges just far enough for the whole arc to fit.
+ */
+function placeFan(layout: FanLayout, diameter: number, cx: number, cy: number, width: number, height: number) {
+  const edge = 4;
+  const x = clamp(cx, layout.outer + edge, Math.max(layout.outer + edge, width - layout.outer - edge));
+  const lowest = height - MARGIN - diameter / 2;
+  if (cy - layout.outer >= edge) return { x, y: cy, direction: 90 };
+  // Near the top: open downwards if that fits, otherwise move down until opening upwards fits.
+  if (cy + layout.outer <= height - edge) return { x, y: cy, direction: -90 };
+  return { x, y: Math.min(lowest, layout.outer + edge), direction: 90 };
+}
+
+function Fab({ diameter }: { diameter: number }) {
+  const inner = diameter * 0.74;
+  return (
+    <View style={[styles.fab, { width: diameter, height: diameter, borderRadius: diameter / 2 }]}>
+      <View style={[styles.fabInner, { width: inner, height: inner, borderRadius: inner / 2 }]}>
+        <Mic size={diameter * 0.36} color={colors.white} strokeWidth={2.2} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The fan of four petals around the button. It sits in a square centred on the button, so each
+ * petal can unfold by rotating around the button's centre.
+ */
+function Fan({
+  layout,
+  direction,
+  progress,
+  labels,
+  onChoose,
+}: {
+  layout: FanLayout;
+  direction: number;
+  progress: Animated.Value[];
+  labels: FloatingMenuProps['labels'];
+  onChoose?: (action: FloatingAction) => void;
+}) {
+  const { span, inner, outer } = layout;
+  const petal = span / ITEMS.length;
+  const box = boxOf(layout);
+  const c = box / 2;
+  const button = outer - inner;
+  const iconRadius = (inner + outer) / 2;
+
+  return (
+    <>
+      {ITEMS.map((item, index) => {
+        const from = direction + span / 2 - index * petal - PETAL_GAP / 2;
+        const to = from - petal + PETAL_GAP;
+        const middle = (from + to) / 2;
+        // Folded, every petal lies on the fan's centre line; open, it rotates out to its own place.
+        const folded = middle - direction;
+        const value = progress[index]!;
+        const Icon = item.icon;
+        return (
+          <Animated.View
+            key={item.action}
+            pointerEvents="box-none"
+            style={[
+              styles.petalLayer,
+              { width: box, height: box },
+              {
+                opacity: value.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+                transform: [
+                  { rotate: value.interpolate({ inputRange: [0, 1], outputRange: [`${folded}deg`, '0deg'] }) },
+                  { scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) },
+                ],
+              },
+            ]}
+          >
+            <Svg width={box} height={box} style={StyleSheet.absoluteFill} pointerEvents="none">
+              <Path
+                d={sectorPath(c, inner + 2, outer - 2, from, to)}
+                fill={colors.white}
+                stroke={colors.surfaceRaised}
+                strokeWidth={3}
+                strokeLinejoin="round"
+              />
+            </Svg>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={labels[item.action]}
+              disabled={!onChoose}
+              onPress={() => onChoose?.(item.action)}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.petalButton,
+                {
+                  width: button,
+                  height: button,
+                  borderRadius: button / 2,
+                  left: c + iconRadius * Math.cos(rad(middle)) - button / 2,
+                  top: c - iconRadius * Math.sin(rad(middle)) - button / 2,
+                },
+                pressed ? styles.petalPressed : null,
+              ]}
+            >
+              <Icon size={Math.min(24, button * 0.5)} color={colors.black} strokeWidth={2.2} />
+            </Pressable>
+          </Animated.View>
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * Round microphone button for the chat screen. Drag it anywhere inside `bounds`; a tap (a touch
+ * that does not travel) fans out four actions in an arc that opens towards free space.
+ */
+export function FloatingMenu({ size, labels, onAction, bounds }: FloatingMenuProps) {
+  const diameter = floatingMenuDiameter(size);
+  const [open, setOpen] = useState(false);
+  /** True while the fan is on screen, including its closing animation. */
+  const [shown, setShown] = useState(!bounds);
+  /** Offset from the resting place in the bottom-right corner; zero or negative. */
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const position = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const progress = useRef(ITEMS.map(() => new Animated.Value(bounds ? 0 : 1))).current;
+
+  const latest = useRef({ offset, width: 0, height: 0, diameter });
+  latest.current = { offset, width: bounds?.width ?? 0, height: bounds?.height ?? 0, diameter };
+
+  const width = bounds?.width ?? 0;
+  const height = bounds?.height ?? 0;
+
+  // Keep the button inside the area when it shrinks (keyboard) or the size setting changes.
+  useEffect(() => {
+    if (!width || !height) return;
+    setOffset((current) => {
+      const x = clamp(current.x, -Math.max(0, width - diameter - MARGIN * 2), 0);
+      const y = clamp(current.y, -Math.max(0, height - diameter - MARGIN * 2), 0);
+      if (x === current.x && y === current.y) return current;
+      position.setValue({ x, y });
+      return { x, y };
+    });
+  }, [diameter, height, position, width]);
+
+  // While open the button may sit nudged in from the edges so the whole fan fits around it.
+  const fabLeftNow = width - MARGIN - diameter + offset.x;
+  const fabTopNow = height - MARGIN - diameter + offset.y;
+  const openSpot = placeFan(layoutOf(diameter, SPAN), diameter, fabLeftNow + diameter / 2, fabTopNow + diameter / 2, width, height);
+  const shiftX = openSpot.x - (fabLeftNow + diameter / 2);
+  const shiftY = openSpot.y - (fabTopNow + diameter / 2);
+
+  useEffect(() => {
+    if (!bounds) return;
+    const target = open ? { x: offset.x + shiftX, y: offset.y + shiftY } : offset;
+    Animated.spring(position, { toValue: target, useNativeDriver: true, stiffness: 260, damping: 22 }).start();
+    // Only opening and closing move the button; dragging moves it on its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Unfold the petals one after another; fold them back together, then take the fan away.
+  useEffect(() => {
+    if (!bounds) return;
+    if (open) {
+      setShown(true);
+      Animated.stagger(
+        45,
+        progress.map((value) => Animated.spring(value, { toValue: 1, useNativeDriver: true, stiffness: 220, damping: 16, mass: 0.8 })),
+      ).start();
+      return;
+    }
+    Animated.parallel(
+      progress.map((value) =>
+        Animated.timing(value, { toValue: 0, duration: 160, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      ),
+    ).start(({ finished }) => {
+      if (finished) setShown(false);
+    });
+    // `bounds` only switches between preview and live use, which never happens on one instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, progress]);
+
+  const responder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderMove: (_, gesture) => {
+          if (Math.abs(gesture.dx) <= TAP_SLOP && Math.abs(gesture.dy) <= TAP_SLOP) return;
+          setOpen(false);
+          const start = latest.current.offset;
+          position.setValue({ x: start.x + gesture.dx, y: start.y + gesture.dy });
+        },
+        onPanResponderRelease: (_, gesture) => {
+          const { offset: start, width: w, height: h, diameter: d } = latest.current;
+          if (Math.abs(gesture.dx) <= TAP_SLOP && Math.abs(gesture.dy) <= TAP_SLOP) {
+            // The open/close effect moves the button to where the fan fits, and back.
+            setOpen((value) => !value);
+            return;
+          }
+          const x = clamp(start.x + gesture.dx, -Math.max(0, w - d - MARGIN * 2), 0);
+          const y = clamp(start.y + gesture.dy, -Math.max(0, h - d - MARGIN * 2), 0);
+          setOffset({ x, y });
+          Animated.spring(position, { toValue: { x, y }, useNativeDriver: true, bounciness: 4 }).start();
+        },
+        onPanResponderTerminate: () => {
+          position.setValue(latest.current.offset);
+        },
+      }),
+    [position],
+  );
+
+  const choose = (action: FloatingAction) => {
+    setOpen(false);
+    onAction(action);
+  };
+
+  if (!bounds) {
+    // Settings preview: the button with its fan open above it, nothing interactive.
+    const layout = layoutOf(diameter, SPAN);
+    const box = boxOf(layout);
+    return (
+      <View style={{ width: box, height: box / 2 + diameter / 2 + 8 }} pointerEvents="none">
+        <View style={[styles.previewFan, { width: box, height: box }]}>
+          <Fan layout={layout} direction={90} progress={progress} labels={labels} />
+          <View style={styles.previewFab}>
+            <Fab diameter={diameter} />
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  const fabLeft = width - MARGIN - diameter + offset.x;
+  const fabTop = height - MARGIN - diameter + offset.y;
+  const cx = fabLeft + diameter / 2;
+  const cy = fabTop + diameter / 2;
+  const layout = layoutOf(diameter, SPAN);
+  const spot = placeFan(layout, diameter, cx, cy, width, height);
+  const box = boxOf(layout);
+
+  return (
+    <>
+      {open ? (
+        <Pressable accessibilityLabel={labels.close} style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} />
+      ) : null}
+      {shown ? (
+        <View pointerEvents="box-none" style={[styles.fanLayer, { left: spot.x - box / 2, top: spot.y - box / 2, width: box, height: box }]}>
+          <Fan layout={layout} direction={spot.direction} progress={progress} labels={labels} onChoose={choose} />
+        </View>
+      ) : null}
+      <Animated.View
+        {...responder.panHandlers}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={open ? labels.close : labels.open}
+        accessibilityState={{ expanded: open }}
+        onAccessibilityTap={() => setOpen((value) => !value)}
+        style={[styles.floating, { transform: position.getTranslateTransform() }]}
+      >
+        <Fab diameter={diameter} />
+      </Animated.View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  floating: { position: 'absolute', right: MARGIN, bottom: MARGIN },
+  fab: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.surfaceRaised,
+  },
+  fabInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceRaised,
+  },
+  fanLayer: { position: 'absolute' },
+  petalLayer: { position: 'absolute', left: 0, top: 0 },
+  petalButton: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  petalPressed: { backgroundColor: colors.chatField },
+  previewFan: { position: 'absolute', left: 0, top: 0 },
+  previewFab: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+});

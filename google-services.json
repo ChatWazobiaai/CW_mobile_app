@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "426120103402",
+    "project_id": "chatwazobia-ai",
+    "storage_bucket": "chatwazobia-ai.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:426120103402:android:3d60abeaae94895c3fde93",
+        "android_client_info": {
+          "package_name": "com.chatwazobiaai.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD0SCf9NKnRuE8aXw2wJ21J3IQseupXnYk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

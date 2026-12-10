@@ -1,0 +1,296 @@
+import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { randomUUID } from 'expo-crypto';
+
+import type { LocalErrorCode } from '@/i18n';
+import { api } from '@/services/api';
+import { getSocket, withAck } from '@/services/socket';
+import { uploadFile, type LocalFile } from '@/services/uploads';
+import type { GameInvite, Message, MessageStatusPayload, MessageType, SendMessagePayload, ProfileCard } from '@/types/shared';
+
+import { codeOf, type ThunkConfig } from '../helpers';
+
+const PAGE_SIZE = 50;
+
+/** What is needed to (re)send a message that has not reached the server yet. */
+export interface Outgoing {
+  payload: SendMessagePayload;
+  /** Local file still to upload for voice and image messages. */
+  file: LocalFile | null;
+  kind: 'voice' | 'image' | 'video' | null;
+}
+
+interface MessagesState {
+  /** Messages per conversation, oldest first. */
+  byConversation: Record<string, Message[]>;
+  loading: Record<string, boolean>;
+  hasMore: Record<string, boolean>;
+  errors: Record<string, LocalErrorCode | null>;
+  /** Unsent messages by messageId; `failed` marks the ones waiting for a manual retry. */
+  outbox: Record<string, Outgoing & { failed: boolean }>;
+  /** Per-message translation language chosen by the user, by messageId. */
+  languageOverrides: Record<string, string>;
+}
+
+const initialState: MessagesState = {
+  byConversation: {},
+  loading: {},
+  hasMore: {},
+  errors: {},
+  outbox: {},
+  languageOverrides: {},
+};
+
+const byTime = (a: Message, b: Message) => a.timestamp - b.timestamp;
+
+function upsert(state: MessagesState, message: Message): void {
+  const list = (state.byConversation[message.messagesArrayID] ??= []);
+  const index = list.findIndex((item) => item.messageId === message.messageId);
+  if (index >= 0) {
+    // Keep the locally known position of a just-sent message so it does not jump.
+    list[index] = message;
+  } else {
+    list.push(message);
+  }
+  list.sort(byTime);
+}
+
+export const fetchMessages = createAsyncThunk<
+  { messagesArrayID: string; messages: Message[]; older: boolean },
+  { messagesArrayID: string; older?: boolean },
+  ThunkConfig & { state: { messages: MessagesState } }
+>('messages/fetch', async ({ messagesArrayID, older = false }, { getState, rejectWithValue }) => {
+  try {
+    const oldest = older ? getState().messages.byConversation[messagesArrayID]?.[0]?.createdAt : undefined;
+    const messages = await api.getMessages(messagesArrayID, oldest);
+    return { messagesArrayID, messages, older };
+  } catch (error) {
+    return rejectWithValue(codeOf(error));
+  }
+});
+
+interface SendArgs {
+  messagesArrayID: string;
+  senderId: string;
+  receiverId: string;
+  type: MessageType;
+  text?: string;
+  file?: LocalFile;
+  durationMs?: number;
+  waveform?: number[];
+  width?: number;
+  height?: number;
+  repliedMessageId?: string;
+  repliedMessage?: string;
+  /** Team admins: also post to the parent group. */
+  alsoToParent?: boolean;
+  gameInvite?: GameInvite;
+  /** Share my professional profile; the snapshot shows until the server's copy arrives. */
+  profileCard?: ProfileCard;
+  /** Photos and videos: the receiver can open it once. */
+  viewOnce?: boolean;
+}
+
+function localMessage(args: SendArgs, messageId: string): Message {
+  const now = new Date();
+  return {
+    callLog: null,
+    _id: messageId,
+    messageId,
+    messagesArrayID: args.messagesArrayID,
+    type: args.type,
+    text: args.text ?? '',
+    senderId: args.senderId,
+    receiverId: [args.receiverId],
+    status: 'pending',
+    reactions: [],
+    repliedMessageId: args.repliedMessageId ?? null,
+    repliedMessage: args.repliedMessage ?? null,
+    fromTeam: null,
+    gameInvite: args.gameInvite ?? null,
+    credits: null,
+    profileCard: args.profileCard ?? null,
+    viewOnce: Boolean(args.viewOnce),
+    openedBy: [],
+    media: args.file
+      ? {
+          url: args.file.uri,
+          path: '',
+          mimeType: args.file.mimeType,
+          size: 0,
+          durationMs: args.durationMs ?? null,
+          waveform: args.waveform ?? [],
+          width: args.width ?? null,
+          height: args.height ?? null,
+          posterUrl: null,
+        }
+      : null,
+    transcription: null,
+    translations: {},
+    reactionTrue: false,
+    editingTrue: false,
+    deleteTrue: false,
+    replyTrue: Boolean(args.repliedMessageId),
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+    timestamp: now.getTime(),
+  };
+}
+
+/** Uploads any attachment, then delivers the message over the socket. */
+async function deliver(outgoing: Outgoing): Promise<Message> {
+  let payload = outgoing.payload;
+  if (outgoing.file && outgoing.kind && !payload.media?.path) {
+    const uploaded = await uploadFile(outgoing.file, outgoing.kind, outgoing.payload.messageId);
+    payload = { ...payload, media: { ...payload.media, path: uploaded.path } };
+  }
+  return withAck<Message>((ack) => getSocket().emit('sendMessage', payload, ack));
+}
+
+/** Adds the message to the chat immediately and sends it in the background. */
+export const sendMessage = createAsyncThunk<Message, SendArgs, ThunkConfig>(
+  'messages/send',
+  async (args, { dispatch, rejectWithValue }) => {
+    const messageId = randomUUID();
+    const outgoing: Outgoing = {
+      payload: {
+        messageId,
+        groupId: args.messagesArrayID,
+        type: args.type,
+        ...(args.text ? { message: args.text } : {}),
+        ...(args.file
+          ? {
+              media: {
+                path: '',
+                ...(args.durationMs !== undefined ? { durationMs: Math.round(args.durationMs) } : {}),
+                ...(args.waveform ? { waveform: args.waveform } : {}),
+                ...(args.width ? { width: args.width } : {}),
+                ...(args.height ? { height: args.height } : {}),
+              },
+            }
+          : {}),
+        ...(args.repliedMessageId ? { repliedMessageId: args.repliedMessageId } : {}),
+        ...(args.alsoToParent ? { alsoToParent: true } : {}),
+        ...(args.gameInvite ? { gameInvite: args.gameInvite } : {}),
+        ...(args.viewOnce ? { viewOnce: true } : {}),
+        ...(args.profileCard ? { shareProfile: true } : {}),
+      },
+      file: args.file ?? null,
+      kind: args.type === 'text' ? null : args.type,
+    };
+    dispatch(messagesSlice.actions.messageQueued({ message: localMessage(args, messageId), outgoing }));
+    try {
+      return await deliver(outgoing);
+    } catch (error) {
+      dispatch(messagesSlice.actions.messageFailed(messageId));
+      return rejectWithValue(codeOf(error));
+    }
+  },
+);
+
+export const retryMessage = createAsyncThunk<Message, string, ThunkConfig & { state: { messages: MessagesState } }>(
+  'messages/retry',
+  async (messageId, { dispatch, getState, rejectWithValue }) => {
+    const outgoing = getState().messages.outbox[messageId];
+    if (!outgoing) return rejectWithValue('MESSAGE_NOT_FOUND');
+    dispatch(messagesSlice.actions.messageRetrying(messageId));
+    try {
+      return await deliver(outgoing);
+    } catch (error) {
+      dispatch(messagesSlice.actions.messageFailed(messageId));
+      return rejectWithValue(codeOf(error));
+    }
+  },
+);
+
+const messagesSlice = createSlice({
+  name: 'messages',
+  initialState,
+  reducers: {
+    messageQueued(state, action: PayloadAction<{ message: Message; outgoing: Outgoing }>) {
+      upsert(state, action.payload.message);
+      state.outbox[action.payload.message.messageId] = { ...action.payload.outgoing, failed: false };
+    },
+    messageFailed(state, action: PayloadAction<string>) {
+      const entry = state.outbox[action.payload];
+      if (entry) entry.failed = true;
+    },
+    messageRetrying(state, action: PayloadAction<string>) {
+      const entry = state.outbox[action.payload];
+      if (entry) entry.failed = false;
+    },
+    /** A new message, or any server-side change to an existing one. */
+    messageReceived(state, action: PayloadAction<Message>) {
+      upsert(state, action.payload);
+      delete state.outbox[action.payload.messageId];
+    },
+    messageDeleted(state, action: PayloadAction<{ messageId: string; messagesArrayID: string }>) {
+      const list = state.byConversation[action.payload.messagesArrayID];
+      if (list) {
+        state.byConversation[action.payload.messagesArrayID] = list.filter(
+          (item) => item.messageId !== action.payload.messageId,
+        );
+      }
+      delete state.outbox[action.payload.messageId];
+      delete state.languageOverrides[action.payload.messageId];
+    },
+    messageStatusChanged(state, action: PayloadAction<MessageStatusPayload>) {
+      const list = state.byConversation[action.payload.messagesArrayID];
+      if (!list) return;
+      const ids = new Set(action.payload.messageIds);
+      const rank = { pending: 0, sent: 1, delivered: 2, read: 3 } as const;
+      for (const message of list) {
+        if (ids.has(message.messageId) && rank[action.payload.status] > rank[message.status]) {
+          message.status = action.payload.status;
+        }
+      }
+    },
+    messageOpened(state, action: PayloadAction<{ messagesArrayID: string; messageId: string; userId: string }>) {
+      const message = state.byConversation[action.payload.messagesArrayID]?.find((item) => item.messageId === action.payload.messageId);
+      if (message && !message.openedBy.includes(action.payload.userId)) message.openedBy.push(action.payload.userId);
+    },
+    messageLanguageChosen(state, action: PayloadAction<{ messageId: string; language: string }>) {
+      state.languageOverrides[action.payload.messageId] = action.payload.language;
+    },
+    resetMessages: () => initialState,
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchMessages.pending, (state, action) => {
+        state.loading[action.meta.arg.messagesArrayID] = true;
+        state.errors[action.meta.arg.messagesArrayID] = null;
+      })
+      .addCase(fetchMessages.fulfilled, (state, action) => {
+        const { messagesArrayID, messages, older } = action.payload;
+        state.loading[messagesArrayID] = false;
+        state.hasMore[messagesArrayID] = messages.length >= PAGE_SIZE;
+        const merged = new Map<string, Message>();
+        const existing = state.byConversation[messagesArrayID] ?? [];
+        if (older) {
+          for (const message of existing) merged.set(message.messageId, message);
+          for (const message of messages) merged.set(message.messageId, message);
+        } else {
+          // A fresh load replaces the server copy but keeps messages still in the outbox.
+          for (const message of existing) if (state.outbox[message.messageId]) merged.set(message.messageId, message);
+          const kept = existing.filter((message) => message.timestamp < (messages[0]?.timestamp ?? Infinity));
+          for (const message of kept) merged.set(message.messageId, message);
+          for (const message of messages) merged.set(message.messageId, message);
+        }
+        state.byConversation[messagesArrayID] = [...merged.values()].sort(byTime);
+      })
+      .addCase(fetchMessages.rejected, (state, action) => {
+        state.loading[action.meta.arg.messagesArrayID] = false;
+        state.errors[action.meta.arg.messagesArrayID] = action.payload ?? 'UNKNOWN';
+      })
+      .addCase(sendMessage.fulfilled, (state, action) => {
+        upsert(state, action.payload);
+        delete state.outbox[action.payload.messageId];
+      })
+      .addCase(retryMessage.fulfilled, (state, action) => {
+        upsert(state, action.payload);
+        delete state.outbox[action.payload.messageId];
+      });
+  },
+});
+
+export const { messageReceived, messageDeleted, messageOpened, messageStatusChanged, messageLanguageChosen, resetMessages } = messagesSlice.actions;
+export default messagesSlice.reducer;

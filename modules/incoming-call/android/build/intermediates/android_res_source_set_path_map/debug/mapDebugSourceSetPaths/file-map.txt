@@ -1,0 +1,9 @@
+ai.chatwazobia.incomingcall.incoming-call-pngs-0 /Users/macbook/Downloads/CodesDoc/ChatWazobia/modules/incoming-call/android/build/generated/res/pngs/debug
+ai.chatwazobia.incomingcall.incoming-call-updated_navigation_xml-1 /Users/macbook/Downloads/CodesDoc/ChatWazobia/modules/incoming-call/android/build/generated/updated_navigation_xml/debug
+ai.chatwazobia.incomingcall.incoming-call-mergeDebugResources-2 /Users/macbook/Downloads/CodesDoc/ChatWazobia/modules/incoming-call/android/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
+ai.chatwazobia.incomingcall.incoming-call-mergeDebugResources-3 /Users/macbook/Downloads/CodesDoc/ChatWazobia/modules/incoming-call/android/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
+ai.chatwazobia.incomingcall.incoming-call-debug-4 /Users/macbook/Downloads/CodesDoc/ChatWazobia/modules/incoming-call/android/build/intermediates/merged_res/debug/mergeDebugResources
+ai.chatwazobia.incomingcall.incoming-call-debug-5 /Users/macbook/Downloads/CodesDoc/ChatWazobia/modules/incoming-call/android/build/intermediates/packaged_res/debug/packageDebugResources
+ai.chatwazobia.incomingcall.incoming-call-debug-6 /Users/macbook/Downloads/CodesDoc/ChatWazobia/modules/incoming-call/android/src/debug/res
+ai.chatwazobia.incomingcall.incoming-call-main-7 /Users/macbook/Downloads/CodesDoc/ChatWazobia/modules/incoming-call/android/src/main/res
+gradleHome-0 /Users/macbook/.gradle
