@@ -38,7 +38,7 @@ const REPLY_LANGUAGE_KEY = 'auntySabi.replyLanguage';
 const PERSONA_KEY = 'auntySabi.persona';
 
 /** Plays a reply in the chosen Sabi's voice; a second tap stops it. */
-function ListenButton({ id, text, persona, label }: { id: string; text: string; persona: SabiPersona; label: string }) {
+function ListenButton({ id, persona, label }: { id: string; persona: SabiPersona; label: string }) {
   const toast = useToast();
   const key = `sabi:${persona}:${id}`;
   const playback = usePlayback(key);
@@ -49,7 +49,7 @@ function ListenButton({ id, text, persona, label }: { id: string; text: string; 
     try {
       if (playing) return void (await togglePlayback(key, ''));
       setPreparing(true);
-      const url = await api.sabiSpeech(persona, text);
+      const url = await api.sabiSpeech(persona, id);
       await togglePlayback(key, url);
     } catch (error) {
       toast.showError(toApiError(error).code);
@@ -493,7 +493,7 @@ export default function AssistantScreen() {
                     </View>
                   ) : null}
                   {!mine && item.content && !item._id.startsWith('pending-') ? (
-                    <ListenButton id={item._id} text={item.content} persona={persona} label={t('assistant.listen')} />
+                    <ListenButton id={item._id} persona={persona} label={t('assistant.listen')} />
                   ) : null}
                 </View>
               );

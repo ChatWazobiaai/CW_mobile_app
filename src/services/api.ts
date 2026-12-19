@@ -341,8 +341,8 @@ export const api = {
       (data) => data.threads,
     ),
   /** A Sabi reply read aloud: Aunty in a Nigerian woman's voice, Uncle in a Nigerian man's. */
-  sabiSpeech: (persona: SabiPersona, text: string) =>
-    request<{ url: string }>({ method: 'POST', url: '/api/ai/assistant/speech', data: { persona, text }, timeout: 90_000 }).then((data) => data.url),
+  sabiSpeech: (persona: SabiPersona, messageId: string) =>
+    request<{ url: string }>({ method: 'POST', url: '/api/ai/assistant/speech', data: { persona, messageId }, timeout: 90_000 }).then((data) => data.url),
   assistantHistory: (threadId: string) =>
     request<{ messages: AssistantMessage[] }>({ method: 'GET', url: '/api/ai/assistant', params: { threadId } }).then(
       (data) => data.messages,
