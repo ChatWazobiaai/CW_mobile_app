@@ -17,6 +17,7 @@ import {
   Screen,
   ScreenHeader,
   SearchField,
+  ShimmerList,
 } from '@/components/ui';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchConversations } from '@/store/slices/conversationsSlice';
@@ -158,7 +159,9 @@ export default function ChatsScreen() {
               message={t('chats.emptyHint')}
               action={<Button variant="primary" title={t('chats.newChat')} onPress={() => router.push('/chats/new')} />}
             />
-          ) : undefined
+          ) : (
+            <ShimmerList rows={8} />
+          )
         }
       />
     </Screen>

@@ -19,7 +19,7 @@ import { TypingBubbles } from '@/components/assistant/TypingBubbles';
 import { Composer } from '@/components/chat/Composer';
 import { ImageViewer } from '@/components/chat/ImageViewer';
 import { LanguageSheet } from '@/components/LanguagePicker';
-import { BoldText, IconButton, MediumText, ProgressBar, RegularText, Screen } from '@/components/ui';
+import { BoldText, IconButton, MediumText, RegularText, Screen, ShimmerBubbles } from '@/components/ui';
 import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
 import { useLanguageName } from '@/hooks/useLanguageName';
 import { usePickMedia, type PickedMedia } from '@/hooks/usePickMedia';
@@ -426,8 +426,8 @@ export default function AssistantScreen() {
         keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
       >
         {loading ? (
-          <View style={styles.center}>
-            <ProgressBar style={{ width: 120 }} accessibilityLabel={t('common.loading')} />
+          <View style={styles.shimmer} accessibilityLabel={t('common.loading')}>
+            <ShimmerBubbles />
           </View>
         ) : (
           <FlatList
@@ -568,6 +568,7 @@ const styles = StyleSheet.create({
     paddingRight: 18,
   },
   avatar: { width: 40, height: 40, borderRadius: 20 },
+  shimmer: { flex: 1 },
   uncleAvatar: { backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center' },
   listen: {
     flexDirection: 'row',

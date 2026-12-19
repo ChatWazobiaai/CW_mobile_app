@@ -16,6 +16,7 @@ import {
   Screen,
   ScreenHeader,
   SearchField,
+  ShimmerList,
 } from '@/components/ui';
 import { useCall } from '@/providers/CallProvider';
 import { useDialog } from '@/providers/DialogProvider';
@@ -243,7 +244,9 @@ export default function CallsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.primary} />
         }
         ListEmptyComponent={
-          loading ? undefined : (
+          loading ? (
+            <ShimmerList rows={8} avatar={46} />
+          ) : (
             <EmptyState
               icon={<Phone size={30} color={colors.primary} />}
               title={t(filter === 'missed' ? 'calls.emptyMissed' : 'calls.empty')}

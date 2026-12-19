@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 
 import { StudioJobCard } from '@/components/studio/StudioJobCard';
-import { BoldText, Button, MediumText, ProgressBar, RegularText, Screen, ScreenHeader, Sheet } from '@/components/ui';
+import { BoldText, Button, MediumText, RegularText, Screen, ScreenHeader, Sheet, ShimmerGrid } from '@/components/ui';
 import { usePickImage, type PickedImage } from '@/hooks/usePickImage';
 import { useDialog } from '@/providers/DialogProvider';
 import { useStudioJobs } from '@/providers/StudioJobsProvider';
@@ -289,8 +289,8 @@ export default function StudioScreen() {
             {t('studio.myCreations')}
           </BoldText>
           {loading ? (
-            <View style={styles.loader}>
-              <ProgressBar style={{ width: 120, alignSelf: 'center' }} accessibilityLabel={t('common.loading')} />
+            <View style={styles.loader} accessibilityLabel={t('common.loading')}>
+              <ShimmerGrid count={4} size={tile} gap={10} />
             </View>
           ) : creations.length === 0 ? (
             <View style={styles.empty}>
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   creationsTitle: { marginTop: 6 },
-  loader: { marginVertical: 30 },
+  loader: { marginVertical: 12 },
   empty: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 28 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { borderRadius: radius.lg, backgroundColor: colors.surfaceAlt },

@@ -17,3 +17,4 @@ export { PreferenceGlyph } from './PreferenceGlyph';
 export { Sheet } from './Sheet';
 export { ProgressBar } from './ProgressBar';
 export { Glass, liquidGlass } from './Glass';
+export { Shimmer, ShimmerBubbles, ShimmerGrid, ShimmerList, ShimmerRow } from './Shimmer';

@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 
-import { Avatar, Button, EmptyState, MediumText, RegularText, SearchField } from '@/components/ui';
+import { Avatar, Button, EmptyState, MediumText, RegularText, SearchField, ShimmerList } from '@/components/ui';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { useDialog } from '@/providers/DialogProvider';
 import { useToast } from '@/providers/ToastProvider';
@@ -146,7 +146,9 @@ export function ContactPicker({
           </View>
         }
         ListEmptyComponent={
-          loading ? undefined : (
+          loading ? (
+            <ShimmerList rows={8} avatar={46} />
+          ) : (
             <EmptyState
               icon={
                 query ? (

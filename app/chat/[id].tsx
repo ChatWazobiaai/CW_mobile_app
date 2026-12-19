@@ -68,6 +68,7 @@ import {
   Screen,
   SearchField,
   Sheet,
+  ShimmerBubbles,
 } from "@/components/ui";
 import { useGroup } from "@/hooks/useGroup";
 import { useLanguageName } from "@/hooks/useLanguageName";
@@ -1120,13 +1121,8 @@ export default function ChatScreen() {
             }
             ListEmptyComponent={
               loading ? (
-                <View style={styles.center}>
-                  <ProgressBar
-                    style={{ width: 120 }}
-                    color={colors.accentOnLight}
-                    trackColor="rgba(0,0,0,0.08)"
-                    accessibilityLabel={t("common.loading")}
-                  />
+                <View accessibilityLabel={t("common.loading")} style={styles.shimmer}>
+                  <ShimmerBubbles tone="light" />
                 </View>
               ) : (
                 <EmptyState
@@ -1768,6 +1764,7 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: 12, paddingVertical: 10, flexGrow: 1 },
   loader: { marginVertical: 12 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  shimmer: { paddingHorizontal: 4 },
   day: {
     alignSelf: "center",
     backgroundColor: colors.pureWhite,
