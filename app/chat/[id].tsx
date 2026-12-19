@@ -962,6 +962,8 @@ export default function ChatScreen() {
     setArea({ width, height });
   };
 
+  // Blocked either way: no calling from here (the server refuses it too).
+  const blockedPeer = !isGroup && Boolean(receiverId) && isBlocked(receiverId);
   const subtitle = peerDeleted
     ? t("chat.accountDeleted")
     : peerTyping
@@ -1048,7 +1050,7 @@ export default function ChatScreen() {
           </View>
         </Pressable>
         {/* With the floating button turned off, its call actions sit in the header instead. */}
-        {!showFloating && !peerDeleted ? (
+        {!showFloating && !peerDeleted && !blockedPeer ? (
           <>
             <Pressable
               accessibilityRole="button"
@@ -1233,7 +1235,7 @@ export default function ChatScreen() {
               )
             }
           />
-          {showFloating && area.height > 0 && !peerDeleted ? (
+          {showFloating && area.height > 0 && !peerDeleted && !blockedPeer ? (
             <FloatingMenu
               size={floatingSize}
               labels={floatingLabels}

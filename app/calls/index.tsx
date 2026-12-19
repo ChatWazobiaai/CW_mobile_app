@@ -28,6 +28,7 @@ import { api, toApiError } from '@/services/api';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { callsRemoved, callsSeenAt, fetchCalls, isMissedCall } from '@/store/slices/callsSlice';
 import { updateProfile } from '@/store/slices/userSlice';
+import { useBlocked } from '@/hooks/useModeration';
 import { saveCallsSeen } from '@/services/snapshot';
 import { colors, radius } from '@/theme';
 import type { CallRecord, CallType, ScheduledCall } from '@/types/shared';
@@ -56,6 +57,7 @@ export default function CallsScreen() {
   const { items, loading } = useAppSelector((state) => state.calls);
   const [filter, setFilter] = useState<Filter>('all');
   const [scrolled, setScrolled] = useState(false);
+  const { isBlocked } = useBlocked();
   // One swiped-open row at a time.
   const [openRow, setOpenRow] = useState<{ id: string; side: 'left' | 'right' } | null>(null);
   const pinnedPeers = useAppSelector((state) => state.user.user?.pinnedCallPeers ?? NONE);
@@ -226,7 +228,7 @@ export default function CallsScreen() {
         <IconButton
           label={t(item.type === 'video' ? 'calls.newVideo' : 'calls.newVoice')}
           onPress={() => void startCall(item.peer, item.type)}
-          disabled={item.peer.deleted}
+          disabled={item.peer.deleted || isBlocked(item.peer._id)}
           backgroundColor={colors.primaryFaded}
         >
           {item.type === 'video' ? <Video size={18} color={colors.primary} /> : <Phone size={18} color={colors.primary} />}
