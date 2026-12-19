@@ -10,6 +10,8 @@ export type FloatingAction = 'voiceCall' | 'videoCall' | 'speaker' | 'camera';
 export interface FloatingItem<A extends string = string> {
   action: A;
   icon: LucideIcon;
+  /** danger: a red petal, for actions like ending a call. accept: a green one. */
+  tone?: 'danger' | 'accept';
 }
 
 interface FloatingMenuProps<A extends string = FloatingAction> {
@@ -34,6 +36,9 @@ const CHAT_ITEMS: FloatingItem<FloatingAction>[] = [
   { action: 'speaker', icon: Volume2 },
   { action: 'camera', icon: Camera },
 ];
+
+/** Red for ending a call, so it reads at a glance. */
+const DANGER = '#E5383B';
 
 const MARGIN = 12;
 const SPAN = 150;
@@ -166,7 +171,7 @@ function Fan({
             <Svg width={box} height={box} style={StyleSheet.absoluteFill} pointerEvents="none">
               <Path
                 d={sectorPath(c, inner + 2, outer - 2, from, to)}
-                fill={colors.white}
+                fill={item.tone === 'danger' ? DANGER : item.tone === 'accept' ? colors.switchOn : colors.white}
                 stroke={colors.surfaceRaised}
                 strokeWidth={3}
                 strokeLinejoin="round"
@@ -187,10 +192,11 @@ function Fan({
                   left: c + iconRadius * Math.cos(rad(middle)) - button / 2,
                   top: c - iconRadius * Math.sin(rad(middle)) - button / 2,
                 },
-                pressed ? styles.petalPressed : null,
+                pressed && !item.tone ? styles.petalPressed : null,
+                pressed && item.tone ? styles.petalTonePressed : null,
               ]}
             >
-              <Icon size={Math.min(24, button * 0.5)} color={colors.black} strokeWidth={2.2} />
+              <Icon size={Math.min(24, button * 0.5)} color={item.tone ? colors.pureWhite : colors.black} strokeWidth={2.2} />
             </Pressable>
           </Animated.View>
         );
@@ -371,6 +377,7 @@ const styles = StyleSheet.create({
   petalLayer: { position: 'absolute', left: 0, top: 0 },
   petalButton: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   petalPressed: { backgroundColor: colors.chatField },
+  petalTonePressed: { opacity: 0.7 },
   previewFan: { position: 'absolute', left: 0, top: 0 },
   previewFab: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });

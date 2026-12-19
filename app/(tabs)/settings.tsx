@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from "expo-router";
-import { Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, CheckCheck, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Phone, Mail, Megaphone, Gamepad2 } from 'lucide-react-native';
+import { Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Phone, Mail, Megaphone, Gamepad2 } from 'lucide-react-native';
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Switch, View, AppState } from 'react-native';
 
@@ -248,7 +248,7 @@ export default function SettingsScreen() {
             }
           />
           <SettingsRow
-            icon={<CheckCheck size={18} color={colors.primary} />}
+            icon={<Eye size={18} color={colors.primary} />}
             title={t("settings.readReceipts")}
             hint={t("settings.readReceiptsHint")}
             right={

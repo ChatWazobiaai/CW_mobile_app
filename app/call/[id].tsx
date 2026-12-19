@@ -34,6 +34,9 @@ import { formatDuration } from '@/utils/time';
 
 const background = require('../../assets/images/calls/callsbg.png');
 
+/** Ending or declining a call is red everywhere, so it reads at a glance. */
+const END_RED = '#E5383B';
+
 function RoundButton({
   label,
   onPress,
@@ -65,7 +68,7 @@ function RoundButton({
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: danger || active ? colors.pureWhite : colors.cardStrong,
+          backgroundColor: danger ? END_RED : active ? colors.pureWhite : colors.cardStrong,
           opacity: disabled ? 0.35 : pressed ? 0.75 : 1,
         },
       ]}
@@ -174,7 +177,7 @@ export default function CallScreen() {
   const overVideo = Boolean(showRemoteVideo);
 
   // The call controls live on the floating button, as in the chat.
-  type CallAction = 'speaker' | 'camera' | 'mute' | 'flip' | 'end';
+  type CallAction = 'speaker' | 'camera' | 'mute' | 'flip' | 'end' | 'accept';
   const callItems: FloatingItem<CallAction>[] = [
     { action: 'speaker', icon: current.speakerOn ? Volume2 : VolumeX },
     ...(video
@@ -184,14 +187,15 @@ export default function CallScreen() {
         ] as FloatingItem<CallAction>[])
       : []),
     { action: 'mute', icon: current.muted ? MicOff : Mic },
-    { action: 'end', icon: PhoneOff },
+    { action: 'end', icon: PhoneOff, tone: 'danger' },
   ];
   const callLabels = {
     speaker: t('calls.speaker'),
     camera: t('calls.camera'),
     flip: t('calls.switchCamera'),
     mute: t(current.muted ? 'calls.unmute' : 'calls.mute'),
-    end: t('calls.end'),
+    end: t(phase === 'incoming' ? 'calls.decline' : 'calls.end'),
+    accept: t('calls.accept'),
     open: t('chat.openMenu'),
     close: t('chat.closeMenu'),
   };
@@ -200,6 +204,7 @@ export default function CallScreen() {
     else if (action === 'camera') toggleCamera();
     else if (action === 'flip') { if (!current.cameraOff) switchCamera(); }
     else if (action === 'mute') toggleMute();
+    else if (action === 'accept') void accept();
     else hangup();
   };
 
@@ -222,7 +227,7 @@ export default function CallScreen() {
           </View>
           {phase !== 'ended' && phase !== 'incoming' ? (
             <Pressable accessibilityRole="button" accessibilityLabel={t('calls.end')} onPress={hangup} style={styles.end}>
-              <PhoneOff size={18} color={colors.black} />
+              <PhoneOff size={18} color={colors.pureWhite} />
             </Pressable>
           ) : null}
           <Pressable
@@ -331,8 +336,8 @@ export default function CallScreen() {
           {phase === 'incoming' ? (
             <View style={styles.incoming}>
               <View style={styles.choice}>
-                <RoundButton label={t('calls.decline')} onPress={hangup} large>
-                  <PhoneOff size={26} color={colors.white} />
+                <RoundButton label={t('calls.decline')} onPress={hangup} large active>
+                  <PhoneOff size={26} color={colors.black} />
                 </RoundButton>
                 <MediumText fontSize={13}>{t('calls.decline')}</MediumText>
               </View>
@@ -351,6 +356,7 @@ export default function CallScreen() {
           ) : null}
         </View>
       </SafeAreaView>
+      {/* An incoming call shows only Answer and Decline; the floating controls come once it is answered. */}
       {phase !== 'incoming' && phase !== 'ended' && area.height > 0 ? (
         <FloatingMenu
           size={floatingSize}
@@ -388,7 +394,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: colors.pureWhite,
+    backgroundColor: END_RED,
     alignItems: 'center',
     justifyContent: 'center',
   },

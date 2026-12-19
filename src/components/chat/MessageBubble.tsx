@@ -1,4 +1,4 @@
-import { AudioLines, Check, Eye, EyeOff, Gamepad2, Play, CheckCheck, ChevronDown, CircleAlert, Clock, CornerUpLeft, Languages, Coins, IdCard } from 'lucide-react-native';
+import { AudioLines, Check, Eye, EyeClosed, EyeOff, Gamepad2, Play, ChevronDown, CircleAlert, CircleDashed, CornerUpLeft, Languages, Coins, IdCard } from 'lucide-react-native';
 import { memo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -8,7 +8,10 @@ import { useUploadProgress } from '@/hooks/useUploadProgress';
 import { usePlayback } from '@/services/audioPlayback';
 import { colors, radius } from '@/theme';
 import type { Message } from '@/types/shared';
-import { formatClock } from '@/utils/time';
+import { formatClock, formatDay, isSameDay } from '@/utils/time';
+
+/** A time in the message's timeline: just the clock today, with the day otherwise. */
+const stamp = (at: string | number) => (isSameDay(new Date(at).getTime(), Date.now()) ? formatClock(at) : `${formatDay(at)} ${formatClock(at)}`);
 
 import { useAppSelector } from '@/store/hooks';
 import { linksIn, splitLinks } from '@/services/openLink';
@@ -45,17 +48,22 @@ interface MessageBubbleProps {
   onOpenProfile?: (userId: string) => void;
 }
 
+/** Drawn inside the bubble; on my black bubbles the grey marks read as light grey. */
+/** Time and marks on my black bubbles. */
+const META_ON_DARK = '#FFFFFFA6';
+
 function StatusIcon({ message, failed }: { message: Message; failed: boolean }) {
-  if (failed) return <CircleAlert size={14} color={colors.black} />;
+  if (failed) return <CircleAlert size={14} color={colors.pureWhite} />;
   switch (message.status) {
+    // Sending: dashed circle. Sent: tick. Delivered but unread: closed eye. Read: open eye, in green.
     case 'pending':
-      return <Clock size={13} color={colors.gray} />;
+      return <CircleDashed size={13} color={colors.gray} />;
     case 'sent':
       return <Check size={14} color={colors.gray} />;
     case 'delivered':
-      return <CheckCheck size={14} color={colors.gray} />;
+      return <EyeClosed size={15} color={colors.gray} />;
     default:
-      return <CheckCheck size={14} color={colors.accentOnLight} />;
+      return <Eye size={15} color={colors.switchOn} strokeWidth={2.4} />;
   }
 }
 
@@ -122,6 +130,8 @@ function MessageBubbleBase({
   const firstLink = message.type === 'text' && !message.gameInvite ? (linksIn(message.text)[0] ?? null) : null;
   const canTranslate = translationLanguage !== null && !message.credits && !message.profileCard && original.trim().length > 0 && message.status !== 'pending';
   const transcription = message.transcription;
+  const isMedia = (message.type === 'image' || message.type === 'video') && !message.viewOnce;
+  const [showTimes, setShowTimes] = useState(false);
 
   const statusLabel = failed
     ? t('chat.failed')
@@ -318,6 +328,52 @@ function MessageBubbleBase({
           </Pressable>
         ) : null}
 
+        {/* Time, delivery state and its word sit inside the message. On my messages a tap shows
+            when it was sent, delivered and read. */}
+        {mine && showTimes ? (
+          <View style={[styles.times, isMedia ? styles.inMetaMedia : null]}>
+            {(
+              [
+                ['sent', message.status === 'pending' ? null : message.timestamp],
+                ['delivered', message.deliveredAt],
+                ['read', message.readAt],
+              ] as const
+            ).map(([step, at]) => (
+              <View key={step} style={styles.timeRow}>
+                <RegularText fontSize={11} color={META_ON_DARK}>
+                  {t(`chat.${step}`)}
+                </RegularText>
+                <MediumText fontSize={11} color={at ? colors.pureWhite : META_ON_DARK}>
+                  {at ? stamp(at) : '—'}
+                </MediumText>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        <Pressable
+          accessibilityRole={mine ? 'button' : undefined}
+          accessibilityLabel={mine ? statusLabel : undefined}
+          disabled={!mine || failed}
+          hitSlop={8}
+          onPress={() => setShowTimes((value) => !value)}
+          style={[styles.inMeta, isMedia ? styles.inMetaMedia : null]}
+        >
+          {message.editingTrue ? (
+            <RegularText fontSize={11} color={mine ? META_ON_DARK : colors.gray}>
+              {t('chat.edited')}
+            </RegularText>
+          ) : null}
+          <RegularText fontSize={11} color={mine ? META_ON_DARK : colors.gray}>
+            {formatClock(message.timestamp)}
+          </RegularText>
+          {mine ? <StatusIcon message={message} failed={failed} /> : null}
+          {mine && (showStatusLabel || failed || showTimes) ? (
+            <MediumText fontSize={11} color={failed ? colors.pureWhite : META_ON_DARK}>
+              {statusLabel}
+            </MediumText>
+          ) : null}
+        </Pressable>
+
         {reactions.length > 0 ? (
           <View style={[styles.reactions, mine ? styles.reactionsMine : styles.reactionsTheirs]}>
             {reactions.map((reaction) => (
@@ -375,22 +431,7 @@ function MessageBubbleBase({
         </View>
       ) : null}
 
-      <View style={[styles.meta, reactions.length > 0 ? styles.metaWithReactions : null]}>
-        {message.editingTrue ? (
-          <RegularText fontSize={11} color={colors.gray}>
-            {t('chat.edited')}
-          </RegularText>
-        ) : null}
-        <RegularText fontSize={11} color={colors.gray}>
-          {formatClock(message.timestamp)}
-        </RegularText>
-        {mine ? <StatusIcon message={message} failed={failed} /> : null}
-        {mine && (showStatusLabel || failed) ? (
-          <MediumText fontSize={11} color={failed ? colors.black : colors.gray}>
-            {statusLabel}
-          </MediumText>
-        ) : null}
-      </View>
+
     </View>
   );
 }
@@ -523,5 +564,9 @@ const styles = StyleSheet.create({
   },
   speakActive: { backgroundColor: colors.gray },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6 },
+  inMeta: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 4, marginTop: 4 },
+  inMetaMedia: { paddingHorizontal: 10, paddingBottom: 6 },
+  times: { gap: 2, marginTop: 8, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#FFFFFF40' },
+  timeRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
   metaWithReactions: { marginTop: 2 },
 });

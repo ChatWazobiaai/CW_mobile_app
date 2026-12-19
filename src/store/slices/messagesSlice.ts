@@ -97,6 +97,8 @@ function localMessage(args: SendArgs, messageId: string): Message {
   const now = new Date();
   return {
     callLog: null,
+    deliveredAt: null,
+    readAt: null,
     _id: messageId,
     messageId,
     messagesArrayID: args.messagesArrayID,
@@ -244,6 +246,12 @@ const messagesSlice = createSlice({
       for (const message of list) {
         if (ids.has(message.messageId) && rank[action.payload.status] > rank[message.status]) {
           message.status = action.payload.status;
+          if (action.payload.status === 'read') {
+            message.readAt = action.payload.at;
+            message.deliveredAt = message.deliveredAt ?? action.payload.at;
+          } else {
+            message.deliveredAt = action.payload.at;
+          }
         }
       }
     },
