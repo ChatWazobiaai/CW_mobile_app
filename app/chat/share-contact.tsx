@@ -24,6 +24,7 @@ export default function ShareContactScreen() {
       <ScreenHeader title={t('chat.shareContact')} />
       <ContactPicker
         pickAll
+        recentFirst
         showInvites
         requestOnMount
         emptyText={t('contacts.empty')}
@@ -37,7 +38,11 @@ export default function ShareContactScreen() {
               receiverId,
               type: 'text',
               text: contact.contactName,
-              contact: { name: contact.contactName, phoneNumber: contact.phoneNumber },
+              contact: {
+                name: contact.contactName,
+                phoneNumber: contact.phoneNumber,
+                ...(contact.contactUserId ? { userId: contact.contactUserId } : {}),
+              },
             }),
           )
             .unwrap()

@@ -94,7 +94,7 @@ interface SendArgs {
   /** A copy of this message; the server takes its content from the original. */
   forward?: Message;
   /** Share a phone contact as a card. */
-  contact?: { name: string; phoneNumber: string };
+  contact?: { name: string; phoneNumber: string; userId?: string };
 }
 
 function localMessage(args: SendArgs, messageId: string): Message {
