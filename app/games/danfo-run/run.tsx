@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bike, ChevronsUp, Footprints, Gem, Library, Magnet, Pause, Play, RotateCcw, X } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, AppState, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -191,6 +191,51 @@ export default function DanfoRunScreen() {
   const run = game.current;
   const activePowers = (Object.keys(run.powers) as PowerKind[]).filter((power) => run.powers[power] > 0);
 
+  // The pause and game-over panels change only with the phase, so they aren't rebuilt every frame.
+  const sheets = useMemo(
+    () => (
+      <>
+      <Sheet visible={phase === 'paused'} onClose={() => setPhaseBoth('running')} closeLabel={t('danfo.resume')}>
+        <BoldText fontSize={22} style={styles.center}>
+          {t('danfo.paused')}
+        </BoldText>
+        <Button title={t('danfo.resume')} icon={<Play size={18} color={colors.black} />} onPress={() => setPhaseBoth('running')} />
+        <Button title={t('danfo.restart')} variant="outline" onPress={restart} />
+        <Button title={t('danfo.quit')} variant="outline" onPress={() => router.dismissTo('/games/danfo-run')} />
+      </Sheet>
+
+      <Sheet visible={phase === 'over'} closeLabel={t('common.close')}>
+        <MediumText fontSize={14} color={gameColors.gold} style={styles.center}>
+          {newBest ? t('danfo.newBest') : t('danfo.best', { score: best.toLocaleString() })}
+        </MediumText>
+        <BoldText fontSize={40} style={styles.center}>
+          {shownScore(run).toLocaleString()}
+        </BoldText>
+        <RegularText fontSize={15} color={colors.grayLight} style={styles.center}>
+          {t('danfo.summary', { metres: Math.floor(run.distance), cowries: run.cowries, gems: run.gems })}
+        </RegularText>
+        {words.length ? (
+          <View style={styles.wordList}>
+            <MediumText fontSize={13} color={colors.gray}>
+              {t('danfo.wordsLearned', { count: words.length })}
+            </MediumText>
+            {words.map((word) => (
+              <RegularText key={word.key} fontSize={15}>
+                {word.text} · {t(word.meaningKey)}
+              </RegularText>
+            ))}
+          </View>
+        ) : null}
+        <Button title={t('danfo.again')} icon={<RotateCcw size={18} color={colors.black} />} onPress={restart} />
+        {words.length ? <Button title={t('words.bank.open')} variant="outline" icon={<Library size={18} color={colors.white} />} onPress={() => router.replace('/games/words')} /> : null}
+        <Button title={t('danfo.quit')} variant="outline" onPress={() => router.dismissTo('/games/danfo-run')} />
+      </Sheet>
+      </>
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [phase, best, newBest, words, ride],
+  );
+
   return (
     <Screen backgroundColor="#000000" padded={false} edges={[]}>
       <View style={styles.flex} onLayout={(event) => setSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })} {...swipe.panHandlers}>
@@ -269,41 +314,7 @@ export default function DanfoRunScreen() {
         ) : null}
       </View>
 
-      <Sheet visible={phase === 'paused'} onClose={() => setPhaseBoth('running')} closeLabel={t('danfo.resume')}>
-        <BoldText fontSize={22} style={styles.center}>
-          {t('danfo.paused')}
-        </BoldText>
-        <Button title={t('danfo.resume')} icon={<Play size={18} color={colors.black} />} onPress={() => setPhaseBoth('running')} />
-        <Button title={t('danfo.restart')} variant="outline" onPress={restart} />
-        <Button title={t('danfo.quit')} variant="outline" onPress={() => router.dismissTo('/games/danfo-run')} />
-      </Sheet>
-
-      <Sheet visible={phase === 'over'} closeLabel={t('common.close')}>
-        <MediumText fontSize={14} color={gameColors.gold} style={styles.center}>
-          {newBest ? t('danfo.newBest') : t('danfo.best', { score: best.toLocaleString() })}
-        </MediumText>
-        <BoldText fontSize={40} style={styles.center}>
-          {shownScore(run).toLocaleString()}
-        </BoldText>
-        <RegularText fontSize={15} color={colors.grayLight} style={styles.center}>
-          {t('danfo.summary', { metres: Math.floor(run.distance), cowries: run.cowries, gems: run.gems })}
-        </RegularText>
-        {words.length ? (
-          <View style={styles.wordList}>
-            <MediumText fontSize={13} color={colors.gray}>
-              {t('danfo.wordsLearned', { count: words.length })}
-            </MediumText>
-            {words.map((word) => (
-              <RegularText key={word.key} fontSize={15}>
-                {word.text} · {t(word.meaningKey)}
-              </RegularText>
-            ))}
-          </View>
-        ) : null}
-        <Button title={t('danfo.again')} icon={<RotateCcw size={18} color={colors.black} />} onPress={restart} />
-        {words.length ? <Button title={t('words.bank.open')} variant="outline" icon={<Library size={18} color={colors.white} />} onPress={() => router.replace('/games/words')} /> : null}
-        <Button title={t('danfo.quit')} variant="outline" onPress={() => router.dismissTo('/games/danfo-run')} />
-      </Sheet>
+      {sheets}
     </Screen>
   );
 }

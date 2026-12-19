@@ -7,17 +7,28 @@ import { colors } from '@/theme';
 
 export type FloatingAction = 'voiceCall' | 'videoCall' | 'speaker' | 'camera';
 
-interface FloatingMenuProps {
+export interface FloatingItem<A extends string = string> {
+  action: A;
+  icon: LucideIcon;
+}
+
+interface FloatingMenuProps<A extends string = FloatingAction> {
   /** 0..5 from the "Preference Size" setting. */
   size: number;
-  labels: Record<FloatingAction | 'open' | 'close', string>;
-  onAction: (action: FloatingAction) => void;
+  labels: Record<A | 'open' | 'close', string>;
+  onAction: (action: A) => void;
+  /** Petals, start of the arc to its end. Defaults to the chat's call, speaker and camera actions. */
+  items?: FloatingItem<A>[];
+  /** Icon on the round button. Defaults to a microphone. */
+  icon?: LucideIcon;
+  /** Actions that leave the fan open after a tap, such as toggles. */
+  keepOpen?: (action: A) => boolean;
   /** Area the button may be dragged within. Omit for a fixed preview with the fan shown. */
   bounds?: { width: number; height: number };
 }
 
 /** Petals from the start of the arc to its end (left to right when the fan opens upwards). */
-const ITEMS: { action: FloatingAction; icon: LucideIcon }[] = [
+const CHAT_ITEMS: FloatingItem<FloatingAction>[] = [
   { action: 'voiceCall', icon: Phone },
   { action: 'videoCall', icon: Video },
   { action: 'speaker', icon: Volume2 },
@@ -51,10 +62,10 @@ interface FanLayout {
  * Ring size for a button of this diameter and an arc of `span` degrees. A narrower arc moves the
  * ring outwards so every petal keeps room for its icon.
  */
-function layoutOf(diameter: number, span: number): FanLayout {
+function layoutOf(diameter: number, span: number, count: number): FanLayout {
   const inner = diameter / 2 + 8;
   const thickness = Math.max(40, diameter * 0.72);
-  const petal = rad(span / ITEMS.length - PETAL_GAP);
+  const petal = rad(span / count - PETAL_GAP);
   /** Width a petal needs across its middle. */
   const across = 50;
   const middle = Math.max(inner + thickness / 2, across / petal);
@@ -89,12 +100,12 @@ function placeFan(layout: FanLayout, diameter: number, cx: number, cy: number, w
   return { x, y: Math.min(lowest, layout.outer + edge), direction: 90 };
 }
 
-function Fab({ diameter }: { diameter: number }) {
+function Fab({ diameter, icon: Icon }: { diameter: number; icon: LucideIcon }) {
   const inner = diameter * 0.74;
   return (
     <View style={[styles.fab, { width: diameter, height: diameter, borderRadius: diameter / 2 }]}>
       <View style={[styles.fabInner, { width: inner, height: inner, borderRadius: inner / 2 }]}>
-        <Mic size={diameter * 0.36} color={colors.white} strokeWidth={2.2} />
+        <Icon size={diameter * 0.36} color={colors.white} strokeWidth={2.2} />
       </View>
     </View>
   );
@@ -105,20 +116,22 @@ function Fab({ diameter }: { diameter: number }) {
  * petal can unfold by rotating around the button's centre.
  */
 function Fan({
+  items,
   layout,
   direction,
   progress,
   labels,
   onChoose,
 }: {
+  items: FloatingItem[];
   layout: FanLayout;
   direction: number;
   progress: Animated.Value[];
-  labels: FloatingMenuProps['labels'];
-  onChoose?: (action: FloatingAction) => void;
+  labels: Record<string, string>;
+  onChoose?: (action: string) => void;
 }) {
   const { span, inner, outer } = layout;
-  const petal = span / ITEMS.length;
+  const petal = span / items.length;
   const box = boxOf(layout);
   const c = box / 2;
   const button = outer - inner;
@@ -126,7 +139,7 @@ function Fan({
 
   return (
     <>
-      {ITEMS.map((item, index) => {
+      {items.map((item, index) => {
         const from = direction + span / 2 - index * petal - PETAL_GAP / 2;
         const to = from - petal + PETAL_GAP;
         const middle = (from + to) / 2;
@@ -187,10 +200,11 @@ function Fan({
 }
 
 /**
- * Round microphone button for the chat screen. Drag it anywhere inside `bounds`; a tap (a touch
- * that does not travel) fans out four actions in an arc that opens towards free space.
+ * Round floating button (chat and calls screens). Drag it anywhere inside `bounds`; a tap (a touch
+ * that does not travel) fans out its actions in an arc that opens towards free space.
  */
-export function FloatingMenu({ size, labels, onAction, bounds }: FloatingMenuProps) {
+export function FloatingMenu<A extends string = FloatingAction>({ size, labels, onAction, bounds, items: given, icon = Mic, keepOpen }: FloatingMenuProps<A>) {
+  const items = (given ?? CHAT_ITEMS) as FloatingItem[];
   const diameter = floatingMenuDiameter(size);
   const [open, setOpen] = useState(false);
   /** True while the fan is on screen, including its closing animation. */
@@ -198,7 +212,7 @@ export function FloatingMenu({ size, labels, onAction, bounds }: FloatingMenuPro
   /** Offset from the resting place in the bottom-right corner; zero or negative. */
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const position = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  const progress = useRef(ITEMS.map(() => new Animated.Value(bounds ? 0 : 1))).current;
+  const progress = useRef(items.map(() => new Animated.Value(bounds ? 0 : 1))).current;
 
   const latest = useRef({ offset, width: 0, height: 0, diameter });
   latest.current = { offset, width: bounds?.width ?? 0, height: bounds?.height ?? 0, diameter };
@@ -221,7 +235,7 @@ export function FloatingMenu({ size, labels, onAction, bounds }: FloatingMenuPro
   // While open the button may sit nudged in from the edges so the whole fan fits around it.
   const fabLeftNow = width - MARGIN - diameter + offset.x;
   const fabTopNow = height - MARGIN - diameter + offset.y;
-  const openSpot = placeFan(layoutOf(diameter, SPAN), diameter, fabLeftNow + diameter / 2, fabTopNow + diameter / 2, width, height);
+  const openSpot = placeFan(layoutOf(diameter, SPAN, items.length), diameter, fabLeftNow + diameter / 2, fabTopNow + diameter / 2, width, height);
   const shiftX = openSpot.x - (fabLeftNow + diameter / 2);
   const shiftY = openSpot.y - (fabTopNow + diameter / 2);
 
@@ -285,21 +299,21 @@ export function FloatingMenu({ size, labels, onAction, bounds }: FloatingMenuPro
     [position],
   );
 
-  const choose = (action: FloatingAction) => {
-    setOpen(false);
-    onAction(action);
+  const choose = (action: string) => {
+    if (!keepOpen?.(action as A)) setOpen(false);
+    onAction(action as A);
   };
 
   if (!bounds) {
     // Settings preview: the button with its fan open above it, nothing interactive.
-    const layout = layoutOf(diameter, SPAN);
+    const layout = layoutOf(diameter, SPAN, items.length);
     const box = boxOf(layout);
     return (
       <View style={{ width: box, height: box / 2 + diameter / 2 + 8 }} pointerEvents="none">
         <View style={[styles.previewFan, { width: box, height: box }]}>
-          <Fan layout={layout} direction={90} progress={progress} labels={labels} />
+          <Fan items={items} layout={layout} direction={90} progress={progress} labels={labels} />
           <View style={styles.previewFab}>
-            <Fab diameter={diameter} />
+            <Fab diameter={diameter} icon={icon} />
           </View>
         </View>
       </View>
@@ -310,7 +324,7 @@ export function FloatingMenu({ size, labels, onAction, bounds }: FloatingMenuPro
   const fabTop = height - MARGIN - diameter + offset.y;
   const cx = fabLeft + diameter / 2;
   const cy = fabTop + diameter / 2;
-  const layout = layoutOf(diameter, SPAN);
+  const layout = layoutOf(diameter, SPAN, items.length);
   const spot = placeFan(layout, diameter, cx, cy, width, height);
   const box = boxOf(layout);
 
@@ -321,7 +335,7 @@ export function FloatingMenu({ size, labels, onAction, bounds }: FloatingMenuPro
       ) : null}
       {shown ? (
         <View pointerEvents="box-none" style={[styles.fanLayer, { left: spot.x - box / 2, top: spot.y - box / 2, width: box, height: box }]}>
-          <Fan layout={layout} direction={spot.direction} progress={progress} labels={labels} onChoose={choose} />
+          <Fan items={items} layout={layout} direction={spot.direction} progress={progress} labels={labels} onChoose={choose} />
         </View>
       ) : null}
       <Animated.View
@@ -333,7 +347,7 @@ export function FloatingMenu({ size, labels, onAction, bounds }: FloatingMenuPro
         onAccessibilityTap={() => setOpen((value) => !value)}
         style={[styles.floating, { transform: position.getTranslateTransform() }]}
       >
-        <Fab diameter={diameter} />
+        <Fab diameter={diameter} icon={icon} />
       </Animated.View>
     </>
   );

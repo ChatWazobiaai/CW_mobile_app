@@ -23,10 +23,12 @@ import { BackHandler, Image, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
+import { FloatingMenu, type FloatingItem } from '@/components/chat/FloatingMenu';
 import { Avatar, BoldText, MediumText, RegularText } from '@/components/ui';
 import { useCall, type LiveCall } from '@/providers/CallProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { getWebRTC } from '@/services/webrtc';
+import { useAppSelector } from '@/store/hooks';
 import { colors, radius } from '@/theme';
 import { formatDuration } from '@/utils/time';
 
@@ -95,6 +97,8 @@ export default function CallScreen() {
   const { call, accept, hangup, toggleMute, toggleCamera, switchCamera, toggleSpeaker, toggleCaptions } = useCall();
   const current = call && call.session.callId === params.id ? call : null;
   const elapsed = useElapsed(current);
+  const floatingSize = useAppSelector((state) => state.preferences.floatingButtonSize);
+  const [area, setArea] = useState({ width: 0, height: 0 });
 
   // Leave as soon as the call is gone (ended and cleared, or never existed).
   useEffect(() => {
@@ -169,8 +173,38 @@ export default function CallScreen() {
   const live = phase === 'connecting' || phase === 'active';
   const overVideo = Boolean(showRemoteVideo);
 
+  // The call controls live on the floating button, as in the chat.
+  type CallAction = 'speaker' | 'camera' | 'mute' | 'flip' | 'end';
+  const callItems: FloatingItem<CallAction>[] = [
+    { action: 'speaker', icon: current.speakerOn ? Volume2 : VolumeX },
+    ...(video
+      ? ([
+          { action: 'camera', icon: current.cameraOff ? VideoOff : Video },
+          { action: 'flip', icon: SwitchCamera },
+        ] as FloatingItem<CallAction>[])
+      : []),
+    { action: 'mute', icon: current.muted ? MicOff : Mic },
+    { action: 'end', icon: PhoneOff },
+  ];
+  const callLabels = {
+    speaker: t('calls.speaker'),
+    camera: t('calls.camera'),
+    flip: t('calls.switchCamera'),
+    mute: t(current.muted ? 'calls.unmute' : 'calls.mute'),
+    end: t('calls.end'),
+    open: t('chat.openMenu'),
+    close: t('chat.closeMenu'),
+  };
+  const onCallAction = (action: CallAction) => {
+    if (action === 'speaker') toggleSpeaker();
+    else if (action === 'camera') toggleCamera();
+    else if (action === 'flip') { if (!current.cameraOff) switchCamera(); }
+    else if (action === 'mute') toggleMute();
+    else hangup();
+  };
+
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onLayout={(event) => setArea({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
       <StatusBar style="light" />
       {showRemoteVideo && RTCView !== null && current.remoteStreamURL ? (
         <RTCView streamURL={current.remoteStreamURL} objectFit="cover" style={StyleSheet.absoluteFill} zOrder={0} />
@@ -314,40 +348,20 @@ export default function CallScreen() {
                 <MediumText fontSize={13}>{t('calls.accept')}</MediumText>
               </View>
             </View>
-          ) : phase === 'ended' ? null : (
-            <View style={styles.controls}>
-              <RoundButton label={t('calls.speaker')} onPress={toggleSpeaker} active={current.speakerOn}>
-                {current.speakerOn ? (
-                  <Volume2 size={22} color={colors.black} />
-                ) : (
-                  <VolumeX size={22} color={colors.white} />
-                )}
-              </RoundButton>
-              <RoundButton
-                label={t('calls.camera')}
-                onPress={toggleCamera}
-                disabled={!video}
-                active={video && !current.cameraOff}
-              >
-                {current.cameraOff || !video ? (
-                  <VideoOff size={22} color={colors.white} />
-                ) : (
-                  <Video size={22} color={colors.black} />
-                )}
-              </RoundButton>
-              <RoundButton label={t(current.muted ? 'calls.unmute' : 'calls.mute')} onPress={toggleMute} danger={current.muted}>
-                {current.muted ? <MicOff size={22} color={colors.black} /> : <Mic size={22} color={colors.white} />}
-              </RoundButton>
-              <RoundButton label={t('calls.switchCamera')} onPress={switchCamera} disabled={!video || current.cameraOff}>
-                <SwitchCamera size={22} color={colors.white} />
-              </RoundButton>
-              <RoundButton label={t('calls.end')} onPress={hangup} danger>
-                <PhoneOff size={22} color={colors.black} />
-              </RoundButton>
-            </View>
-          )}
+          ) : null}
         </View>
       </SafeAreaView>
+      {phase !== 'incoming' && phase !== 'ended' && area.height > 0 ? (
+        <FloatingMenu
+          size={floatingSize}
+          icon={video ? Video : Phone}
+          items={callItems}
+          labels={callLabels}
+          onAction={onCallAction}
+          keepOpen={(action) => action !== 'end'}
+          bounds={area}
+        />
+      ) : null}
     </View>
   );
 }
@@ -436,14 +450,6 @@ const styles = StyleSheet.create({
   captionToggleOn: { backgroundColor: colors.pureWhite, borderColor: colors.pureWhite },
   captions: { backgroundColor: '#000000CC', borderRadius: radius.xl, padding: 14, gap: 6 },
   noticeCenter: { alignSelf: 'center', marginTop: 0 },
-  controls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#000000CC',
-    borderRadius: radius.pill,
-    padding: 10,
-  },
   round: { alignItems: 'center', justifyContent: 'center' },
   incoming: { flexDirection: 'row', justifyContent: 'space-around', paddingBottom: 12 },
   choice: { alignItems: 'center', gap: 8 },

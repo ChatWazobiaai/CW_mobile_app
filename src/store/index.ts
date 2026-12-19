@@ -22,6 +22,9 @@ export const store = configureStore({
     calls: callsReducer,
     preferences: preferencesReducer,
   },
+  // The development-only deep checks walk the whole state on every action. With chats, cached
+  // messages and game updates that took over 100 ms at a time, stalling games and scrolling.
+  middleware: (getDefault) => getDefault({ serializableCheck: false, immutableCheck: false }),
 });
 
 export type RootState = ReturnType<typeof store.getState>;

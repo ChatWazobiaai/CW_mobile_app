@@ -233,12 +233,15 @@ export function Board3D({ state, size, movable, onTokenPress, moving, burst }: B
             pointerEvents="none"
             style={{
               position: 'absolute',
-              left: Animated.add(Animated.multiply(Animated.add(moving.x, 0.5), c), -pawnW / 2),
-              top: Animated.add(Animated.multiply(Animated.add(moving.y, 0.5), c), -pawnH * 0.88),
+              // Moved by transforms, not left/top, so the hop runs on the native thread.
+              left: 0,
+              top: 0,
               width: pawnW,
               height: pawnH,
               transformOrigin: 'bottom',
               transform: [
+                { translateX: Animated.add(Animated.multiply(Animated.add(moving.x, 0.5), c), -pawnW / 2) },
+                { translateY: Animated.add(Animated.multiply(Animated.add(moving.y, 0.5), c), -pawnH * 0.88) },
                 { rotateX: `-${TILT}deg` },
                 { translateY: moving.hop.interpolate({ inputRange: [0, 1], outputRange: [0, -c * 0.9] }) },
                 { scale: moving.hop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) },

@@ -1,5 +1,5 @@
 import { Fragment, type ReactElement } from 'react';
-import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import { gameColors } from '../theme';
 import { BUS_BACK, BUS_FRONT, BUS_HEIGHT, LANE_WIDTH, RIDEABLE, SLIDE_HEIGHT, type DanfoState, type Obstacle, type Pickup } from './engine';
@@ -36,6 +36,8 @@ function project(view: View, x: number, y: number, z: number): { sx: number; sy:
 }
 
 const pts = (list: { sx: number; sy: number }[]) => list.map((p) => `${p.sx.toFixed(1)},${p.sy.toFixed(1)}`).join(' ');
+/** One closed outline for a path: many same-coloured pieces drawn as one shape are far cheaper than one shape each. */
+const outline = (list: { sx: number; sy: number }[]) => `M${list.map((p) => `${p.sx.toFixed(1)} ${p.sy.toFixed(1)}`).join('L')}Z`;
 
 /** A box: front face, top, and the side that faces the middle of the road. */
 function box(view: View, key: string, x: number, halfWidth: number, bottom: number, top: number, z: number, length: number, front: string, roof: string, side: string): ReactElement[] {
@@ -414,26 +416,22 @@ function buildingShapes(view: View, distance: number): { z: number; shapes: Reac
       const shapes = box(view, `bd${seed}`, x, half, 0, height, z, length, front, roof, wall);
       // The face toward the road: storeys of windows, near ones only, to keep the frame light.
       const faceX = x - side * half;
-      if (z < 48) {
+      if (z < 36) {
         const floors = Math.floor((height - 1.6) / 1.4);
         const bays = Math.max(2, Math.floor(length / 1.6));
         const near = Math.max(z, -view.back + 0.5);
         const bay = (far - near) / bays;
+        let windows = '';
         for (let f = 0; f < floors; f += 1) {
           const y1 = 2.2 + f * 1.4;
           for (let b = 0; b < bays; b += 1) {
             const za = near + b * bay + bay * 0.25;
             const zb = near + b * bay + bay * 0.75;
             if (zb <= za || za < -view.back + 0.5) continue;
-            shapes.push(
-              <Polygon
-                key={`bw${seed}-${f}-${b}`}
-                points={pts([project(view, faceX, y1, za), project(view, faceX, y1 + 0.75, za), project(view, faceX, y1 + 0.75, zb), project(view, faceX, y1, zb)])}
-                fill={WINDOW}
-              />,
-            );
+            windows += outline([project(view, faceX, y1, za), project(view, faceX, y1 + 0.75, za), project(view, faceX, y1 + 0.75, zb), project(view, faceX, y1, zb)]);
           }
         }
+        if (windows) shapes.push(<Path key={`bw${seed}`} d={windows} fill={WINDOW} />);
         // Street-level shop sign along the front.
         shapes.push(
           <Polygon
@@ -462,56 +460,66 @@ const BOARD_COLOURS = ['#E63946', '#1F5FAE', '#14A35C', '#F77F00', '#7B2CBF'];
 function roadsideShapes(view: View, distance: number): { z: number; shapes: ReactElement[] }[] {
   const out: { z: number; shapes: ReactElement[] }[] = [];
   const nearest = -view.back + 0.8;
-  const each = (spacing: number, phase: number, draw: (z: number, index: number) => ReactElement[]) => {
+  // `reach`: how far down the road this kind of prop is still worth drawing; beyond it, it's a few pixels.
+  const each = (spacing: number, phase: number, draw: (z: number, index: number) => ReactElement[], reach = FAR * 0.85) => {
     const first = Math.ceil((distance + nearest - phase) / spacing);
     for (let i = first; ; i += 1) {
       const z = i * spacing + phase - distance;
-      if (z > FAR * 0.85) break;
+      if (z > reach) break;
       out.push({ z, shapes: draw(z, i) });
     }
   };
-  each(12, 0, (z, i) =>
-    [-1, 1].flatMap((side) => {
+  // Lamp posts in pairs: both posts with their arms as one shape, both lamp heads as another.
+  each(12, 0, (z, i) => {
+    let poles = '';
+    let heads = '';
+    let width = 1;
+    for (const side of [-1, 1]) {
       const x = side * (ROAD_HALF + 0.55);
       const base = project(view, x, 0, z);
       const top = project(view, x, 3.4, z);
       const arm = project(view, x - side * 0.75, 3.5, z);
-      const w = Math.max(1, 0.07 * base.scale);
-      return [
-        <Line key={`lp${i}${side}`} x1={base.sx} y1={base.sy} x2={top.sx} y2={top.sy} stroke="#4A5058" strokeWidth={w} />,
-        <Line key={`la${i}${side}`} x1={top.sx} y1={top.sy} x2={arm.sx} y2={arm.sy} stroke="#4A5058" strokeWidth={w * 0.8} />,
-        <Ellipse key={`lh${i}${side}`} cx={arm.sx} cy={arm.sy + 0.04 * base.scale} rx={0.16 * base.scale} ry={0.05 * base.scale} fill="#E8EEF2" />,
-      ];
-    }),
-  );
+      width = Math.max(1, 0.07 * base.scale);
+      poles += `M${base.sx.toFixed(1)} ${base.sy.toFixed(1)}L${top.sx.toFixed(1)} ${top.sy.toFixed(1)}L${arm.sx.toFixed(1)} ${arm.sy.toFixed(1)}`;
+      const rx = 0.16 * base.scale;
+      const ry = 0.05 * base.scale;
+      const cy = arm.sy + 0.04 * base.scale;
+      heads += `M${(arm.sx - rx).toFixed(1)} ${cy.toFixed(1)}a${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 0 ${(rx * 2).toFixed(1)} 0a${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 0 ${(-rx * 2).toFixed(1)} 0Z`;
+    }
+    return [
+      <Path key={`lp${i}`} d={poles} stroke="#4A5058" strokeWidth={width} strokeLinejoin="round" fill="none" />,
+      <Path key={`lh${i}`} d={heads} fill="#E8EEF2" />,
+    ];
+  }, 55);
   each(9, 4.5, (z, i) => {
     const side = i % 2 ? 1 : -1;
     const x = side * (ROAD_HALF + 2.3);
-    const shapes: ReactElement[] = [];
+    // A palm in three shapes: a tapering trunk, then its leaves in two shades.
+    const left: { sx: number; sy: number }[] = [];
+    const right: { sx: number; sy: number }[] = [];
     let prev = project(view, x, 0, z);
-    for (let n = 1; n <= 5; n += 1) {
-      const h = (n / 5) * 3.6;
-      const lean = side * 0.35 * (n / 5) ** 2;
-      const point = project(view, x + lean, h, z);
-      shapes.push(<Line key={`pt${i}${n}`} x1={prev.sx} y1={prev.sy} x2={point.sx} y2={point.sy} stroke="#7C735F" strokeWidth={Math.max(1, (0.16 - n * 0.015) * point.scale)} strokeLinecap="round" />);
+    for (let n = 0; n <= 5; n += 1) {
+      const point = project(view, x + side * 0.35 * (n / 5) ** 2, (n / 5) * 3.6, z);
+      const half = Math.max(0.5, ((0.16 - n * 0.015) * point.scale) / 2);
+      left.push({ sx: point.sx - half, sy: point.sy });
+      right.push({ sx: point.sx + half, sy: point.sy });
       prev = point;
     }
+    const leaves = ['', ''];
     const s = prev.scale;
     [-150, -115, -70, -30, 10, 200].forEach((angle, n) => {
       const a = (angle * Math.PI) / 180;
       const tip = { sx: prev.sx + Math.cos(a) * 1.3 * s, sy: prev.sy + Math.sin(a) * 0.7 * s + 0.45 * s };
       const mid = { sx: (prev.sx + tip.sx) / 2, sy: (prev.sy + tip.sy) / 2 - 0.25 * s };
       const perp = { x: -Math.sin(a) * 0.14 * s, y: Math.cos(a) * 0.14 * s };
-      shapes.push(
-        <Polygon
-          key={`pl${i}${n}`}
-          points={pts([prev, { sx: mid.sx + perp.x, sy: mid.sy + perp.y }, tip, { sx: mid.sx - perp.x, sy: mid.sy - perp.y }])}
-          fill={n % 2 ? '#2F8F46' : '#3FA34D'}
-        />,
-      );
+      leaves[n % 2] += outline([prev, { sx: mid.sx + perp.x, sy: mid.sy + perp.y }, tip, { sx: mid.sx - perp.x, sy: mid.sy - perp.y }]);
     });
-    return shapes;
-  });
+    return [
+      <Path key={`pt${i}`} d={outline([...left, ...right.reverse()])} fill="#7C735F" />,
+      <Path key={`pl${i}a`} d={leaves[0]!} fill="#3FA34D" />,
+      <Path key={`pl${i}b`} d={leaves[1]!} fill="#2F8F46" />,
+    ];
+  }, 58);
   each(55, 20, (z, i) => {
     const side = i % 2 ? -1 : 1;
     const x = side * (ROAD_HALF + 3.4);
@@ -588,25 +596,33 @@ export function DanfoScene({ state, width, height }: { state: DanfoState; width:
   }
   ground.push(<Polygon key="road" points={quad(-ROAD_HALF, ROAD_HALF, FAR, nearZ)} fill="url(#asphalt)" />);
 
-  // Lane dashes, kerb stripes and paving joints scroll with the distance run.
+  // Lane dashes, kerb stripes and paving joints scroll with the distance run. Each colour is one
+  // shape, so the road costs a few shapes a frame instead of over a hundred.
   const offset = state.distance % 4;
+  let dashes = '';
+  let kerbPaint = '';
+  let kerbDark = '';
+  let joints = '';
   for (let z = -offset + 70; z > nearZ + 0.15; z -= 4) {
     const z2 = Math.max(z - 2, nearZ);
-    for (const lx of [-LANE_WIDTH / 2, LANE_WIDTH / 2]) {
-      ground.push(<Polygon key={`d${lx}${z.toFixed(2)}`} points={quad(lx - 0.05, lx + 0.05, z, z2)} fill="#EDEDED" />);
-    }
+    const quadPath = (x1: number, x2: number, za: number, zb: number) => outline([project(view, x1, 0, za), project(view, x2, 0, za), project(view, x2, 0, zb), project(view, x1, 0, zb)]);
+    for (const lx of [-LANE_WIDTH / 2, LANE_WIDTH / 2]) dashes += quadPath(lx - 0.05, lx + 0.05, z, z2);
     for (const side of [-1, 1]) {
       const ox = side * ROAD_HALF;
       const z3 = Math.max(z2 - 2, nearZ);
-      ground.push(
-        <Polygon key={`k${side}${z.toFixed(2)}`} points={quad(ox - 0.18, ox + 0.18, z, z2)} fill={gameColors.danfo} />,
-        <Polygon key={`k2${side}${z.toFixed(2)}`} points={quad(ox - 0.18, ox + 0.18, z2, z3)} fill="#141414" />,
-      );
+      kerbPaint += quadPath(ox - 0.18, ox + 0.18, z, z2);
+      kerbDark += quadPath(ox - 0.18, ox + 0.18, z2, z3);
       const a = project(view, side * (ROAD_HALF + 0.18), 0, z);
       const b = project(view, side * (ROAD_HALF + 1.5), 0, z);
-      ground.push(<Line key={`j${side}${z.toFixed(2)}`} x1={a.sx} y1={a.sy} x2={b.sx} y2={b.sy} stroke="#9A9EA5" strokeWidth={1} />);
+      joints += `M${a.sx.toFixed(1)} ${a.sy.toFixed(1)}L${b.sx.toFixed(1)} ${b.sy.toFixed(1)}`;
     }
   }
+  ground.push(
+    <Path key="dashes" d={dashes} fill="#EDEDED" />,
+    <Path key="kerb" d={kerbPaint} fill={gameColors.danfo} />,
+    <Path key="kerbDark" d={kerbDark} fill="#141414" />,
+    <Path key="joints" d={joints} stroke="#9A9EA5" strokeWidth={1} fill="none" />,
+  );
 
   for (const building of buildingShapes(view, state.distance)) elements.push(building);
   for (const prop of roadsideShapes(view, state.distance)) elements.push(prop);
@@ -652,9 +668,9 @@ export function DanfoScene({ state, width, height }: { state: DanfoState; width:
         <Fragment key={`g${i}`}>{shape}</Fragment>
       ))}
       <Rect x={0} y={horizon - 2} width={width} height={height * 0.06} fill="url(#haze)" />
-      {/* Each object keyed by its place in the draw order, so shape keys only need to differ within one object. */}
+      {/* Each object keyed by its own first shape, so objects that swap places in the draw order are moved, not rebuilt. */}
       {elements.map((element, i) => (
-        <Fragment key={`e${i}`}>{element.shapes}</Fragment>
+        <Fragment key={`e${element.shapes[0]?.key ?? i}`}>{element.shapes}</Fragment>
       ))}
     </Svg>
   );

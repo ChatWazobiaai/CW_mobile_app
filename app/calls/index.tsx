@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { CalendarClock, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Video, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, View, Platform } from 'react-native';
 
 import {
   Avatar,
@@ -222,6 +222,11 @@ export default function CallsScreen() {
         keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => item._id}
         renderItem={renderItem}
+        // Fewer off-screen rows kept alive: long histories open and scroll lighter.
+        initialNumToRender={14}
+        maxToRenderPerBatch={10}
+        windowSize={11}
+        removeClippedSubviews={Platform.OS === 'android'}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
         ListHeaderComponent={upcoming}

@@ -29,6 +29,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Platform,
   View,
   type LayoutChangeEvent,
 } from "react-native";
@@ -1084,6 +1085,11 @@ export default function ChatScreen() {
             inverted={data.length > 0}
             keyExtractor={(item) => item.messageId}
             renderItem={renderItem}
+            // Fewer off-screen rows kept alive: long histories open and scroll lighter.
+            initialNumToRender={14}
+            maxToRenderPerBatch={10}
+            windowSize={11}
+            removeClippedSubviews={Platform.OS === "android"}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[

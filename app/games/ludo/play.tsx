@@ -129,11 +129,11 @@ export default function LudoPlayScreen() {
       setMoving(token);
       const steps = path.map(([x, y]) =>
         Animated.parallel([
-          Animated.timing(token.x, { toValue: x, duration: HOP_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
-          Animated.timing(token.y, { toValue: y, duration: HOP_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
+          Animated.timing(token.x, { toValue: x, duration: HOP_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+          Animated.timing(token.y, { toValue: y, duration: HOP_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
           Animated.sequence([
-            Animated.timing(token.hop, { toValue: 1, duration: HOP_MS / 2, easing: Easing.out(Easing.quad), useNativeDriver: false }),
-            Animated.timing(token.hop, { toValue: 0, duration: HOP_MS / 2, easing: Easing.in(Easing.quad), useNativeDriver: false }),
+            Animated.timing(token.hop, { toValue: 1, duration: HOP_MS / 2, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.timing(token.hop, { toValue: 0, duration: HOP_MS / 2, easing: Easing.in(Easing.quad), useNativeDriver: true }),
           ]),
         ]),
       );
