@@ -243,9 +243,12 @@ export default function TapConnectScreen() {
             <Heading title={t('tapConnect.nearbyTitle')} body={t('tapConnect.nearbyBody')} />
             <Radar />
             {people.length === 0 ? (
-              <MediumText fontSize={15} color={colors.white} style={styles.center}>
-                {t('tapConnect.looking')}
-              </MediumText>
+              <View style={styles.looking}>
+                <MediumText fontSize={15} color={colors.white} style={styles.center}>
+                  {t('tapConnect.looking')}
+                </MediumText>
+                <SearchTimer />
+              </View>
             ) : (
               <View style={styles.people}>
                 {people.map((person) => (
@@ -311,9 +314,7 @@ export default function TapConnectScreen() {
         {step === 'done' && card ? (
           <>
             <Heading title={t('tapConnect.doneTitle')} body={t('tapConnect.doneBody')} />
-            <View style={styles.doneMark}>
-              <Check size={72} color={GLOW} strokeWidth={3.2} />
-            </View>
+            <DoneMark />
             <View style={styles.doneCard}>
               <CornerGlow />
               <Photo uri={card.photoUrl} name={card.name ?? otherName} size={104} />
@@ -364,6 +365,70 @@ export default function TapConnectScreen() {
         ) : null}
       </View>
     </Screen>
+  );
+}
+
+/** Screen 6's mark: a green disc springs in, a ring bursts out, then the check pops and the glow breathes. */
+function DoneMark() {
+  const disc = useRef(new Animated.Value(0)).current;
+  const burst = useRef(new Animated.Value(0)).current;
+  const tick = useRef(new Animated.Value(0)).current;
+  const breathe = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const intro = Animated.sequence([
+      Animated.spring(disc, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }),
+      Animated.parallel([
+        Animated.timing(burst, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+        Animated.spring(tick, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }),
+      ]),
+    ]);
+    const glow = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breathe, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(breathe, { toValue: 0, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ]),
+    );
+    intro.start(() => glow.start());
+    return () => {
+      intro.stop();
+      glow.stop();
+    };
+  }, [breathe, burst, disc, tick]);
+  return (
+    <View style={styles.doneMark}>
+      <Animated.View
+        style={[
+          styles.doneHalo,
+          { opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.55] }), transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] },
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.doneBurst,
+          { opacity: burst.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.9, 0] }), transform: [{ scale: burst.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.9] }) }] },
+        ]}
+      />
+      <Animated.View style={[styles.doneDisc, { transform: [{ scale: disc }] }]}>
+        <Animated.View style={{ opacity: tick, transform: [{ scale: tick.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }, { rotate: tick.interpolate({ inputRange: [0, 1], outputRange: ['-25deg', '0deg'] }) }] }}>
+          <Check size={46} color={colors.black} strokeWidth={3.6} />
+        </Animated.View>
+      </Animated.View>
+    </View>
+  );
+}
+
+/** How long this phone has been looking, counting up until someone appears. */
+function SearchTimer() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <BoldText fontSize={28} color={GLOW} style={styles.timer}>
+      {`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}
+    </BoldText>
   );
 }
 
@@ -602,6 +667,8 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
   heading: { gap: 8, marginTop: 8 },
   center: { textAlign: 'center' },
+  looking: { alignItems: 'center', gap: 6 },
+  timer: { fontVariant: ['tabular-nums'] },
   stage: { height: 260, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', borderWidth: 2, borderColor: GLOW, backgroundColor: GLOW_SOFT },
   phonesRow: { flexDirection: 'row', alignItems: 'center', gap: 18 },
@@ -630,7 +697,10 @@ const styles = StyleSheet.create({
   chipPulse: { width: 10, height: 10, borderRadius: 5, marginHorizontal: 4 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '62%' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.surfaceRaised, marginVertical: 4 },
-  doneMark: { alignItems: 'center' },
+  doneMark: { height: 150, alignItems: 'center', justifyContent: 'center' },
+  doneHalo: { position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: GLOW_SOFT },
+  doneBurst: { position: 'absolute', width: 88, height: 88, borderRadius: 44, borderWidth: 3, borderColor: GLOW },
+  doneDisc: { width: 88, height: 88, borderRadius: 44, backgroundColor: GLOW, alignItems: 'center', justifyContent: 'center' },
   doneCard: { backgroundColor: colors.surfaceAlt, borderRadius: radius.xl, padding: 20, gap: 14, alignItems: 'center', overflow: 'hidden', marginHorizontal: 20 },
   footer: { paddingHorizontal: 20, paddingBottom: 12, gap: 10 },
   acceptGreen: { backgroundColor: GLOW },
