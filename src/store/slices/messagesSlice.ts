@@ -91,6 +91,10 @@ interface SendArgs {
   profileCard?: ProfileCard;
   /** Photos and videos: the receiver can open it once. */
   viewOnce?: boolean;
+  /** A copy of this message; the server takes its content from the original. */
+  forward?: Message;
+  /** Share a phone contact as a card. */
+  contact?: { name: string; phoneNumber: string };
 }
 
 function localMessage(args: SendArgs, messageId: string): Message {
@@ -111,12 +115,16 @@ function localMessage(args: SendArgs, messageId: string): Message {
     repliedMessageId: args.repliedMessageId ?? null,
     repliedMessage: args.repliedMessage ?? null,
     fromTeam: null,
+    forwarded: Boolean(args.forward),
     gameInvite: args.gameInvite ?? null,
     credits: null,
     profileCard: args.profileCard ?? null,
+    contactCard: args.contact ? { name: args.contact.name, phoneNumber: args.contact.phoneNumber, userId: null, profilePictureUrl: null } : null,
     viewOnce: Boolean(args.viewOnce),
     openedBy: [],
-    media: args.file
+    media: args.forward
+      ? args.forward.media
+      : args.file
       ? {
           url: args.file.uri,
           path: '',
@@ -178,9 +186,11 @@ export const sendMessage = createAsyncThunk<Message, SendArgs, ThunkConfig>(
         ...(args.gameInvite ? { gameInvite: args.gameInvite } : {}),
         ...(args.viewOnce ? { viewOnce: true } : {}),
         ...(args.profileCard ? { shareProfile: true } : {}),
+        ...(args.contact ? { shareContact: args.contact } : {}),
+        ...(args.forward ? { forward: { messagesArrayID: args.forward.messagesArrayID, messageId: args.forward.messageId } } : {}),
       },
-      file: args.file ?? null,
-      kind: args.type === 'text' ? null : args.type,
+      file: args.forward ? null : args.file ?? null,
+      kind: args.type === 'text' || args.forward ? null : args.type,
     };
     dispatch(messagesSlice.actions.messageQueued({ message: localMessage(args, messageId), outgoing }));
     try {
@@ -230,10 +240,16 @@ const messagesSlice = createSlice({
     },
     messageDeleted(state, action: PayloadAction<{ messageId: string; messagesArrayID: string }>) {
       const list = state.byConversation[action.payload.messagesArrayID];
-      if (list) {
-        state.byConversation[action.payload.messagesArrayID] = list.filter(
-          (item) => item.messageId !== action.payload.messageId,
-        );
+      // It stays in place as "This message was deleted", for everyone.
+      const item = list?.find((entry) => entry.messageId === action.payload.messageId);
+      if (item) {
+        item.deleteTrue = true;
+        item.text = '';
+        item.media = null;
+        item.reactions = [];
+        item.translations = {};
+        item.transcription = null;
+        item.deletedAt = item.deletedAt ?? new Date().toISOString();
       }
       delete state.outbox[action.payload.messageId];
       delete state.languageOverrides[action.payload.messageId];

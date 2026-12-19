@@ -2,6 +2,7 @@ import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Camera,
+  Contact,
   Mic,
   Check,
   Eye,
@@ -28,6 +29,7 @@ import {
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Platform,
   View,
@@ -41,7 +43,7 @@ import {
   floatingMenuDiameter,
   type FloatingAction,
 } from "@/components/chat/FloatingMenu";
-import { ForwardSheet } from "@/components/chat/ForwardSheet";
+import { ForwardSheet, type ForwardTarget } from "@/components/chat/ForwardSheet";
 import { MediaViewer, type ViewerMedia } from "@/components/chat/ImageViewer";
 import {
   MessageActions,
@@ -107,6 +109,7 @@ import {
   type Conversation,
   type GroupCallSession,
   type Message,
+  type ContactCard,
 } from "@/types/shared";
 import { messagePreview, peerIdOf } from "@/utils/messages";
 import { openLink } from "@/services/openLink";
@@ -136,6 +139,9 @@ function sourceText(message: Message): string {
 function voiceUrlOf(message: Message, language: string, voice: "aunty" | "uncle"): string | undefined {
   return message.translations[language]?.voices?.[voice];
 }
+
+/** A sheet takes 200 ms to slide away; the next one opens after that. */
+const SHEET_SWAP_MS = 260;
 
 export default function ChatScreen() {
   const { t } = useTranslation();
@@ -654,32 +660,81 @@ export default function ChatScreen() {
       case "hear":
         void speak(message);
         break;
+      // These open another sheet: wait for the menu to finish closing, as iOS cannot show
+      // a new modal while the last one is still going away.
       case "forward":
-        setForwarding(message);
+        setTimeout(() => setForwarding(message), SHEET_SWAP_MS);
         break;
       case "report":
-        setReporting({ messageId: message.messageId, name: "" });
+        setTimeout(() => setReporting({ messageId: message.messageId, name: "" }), SHEET_SWAP_MS);
         break;
       case "delete":
-        confirmDelete(message);
+        setTimeout(() => confirmDelete(message), SHEET_SWAP_MS);
         break;
     }
   };
 
-  const forwardTo = (target: Conversation) => {
+  /** A shared contact: open a chat with them, or invite them to ChatWazobia. */
+  const openContact = useCallback(
+    (card: ContactCard) => {
+      if (!card.userId) {
+        void Share.share({ message: t("chats.inviteMessage") }, { dialogTitle: card.name });
+        return;
+      }
+      if (card.userId === userId) return;
+      void dispatch(openConversation({ userId: card.userId })).then((result) => {
+        if (openConversation.fulfilled.match(result)) router.push({ pathname: "/chat/[id]", params: { id: result.payload.messagesArrayID } });
+        else toast.showError(result.payload);
+      });
+    },
+    [dispatch, router, t, toast, userId],
+  );
+
+  /** Puts my deleted message's words back in the composer, to fix and send again. */
+  const recall = useCallback(
+    (message: Message) => {
+      void withAck<{ text: string }>((ack) => getSocket().emit("recallMessage", { messageId: message.messageId }, ack))
+        .then(({ text }) => {
+          setEditing(null);
+          setReplyTo(null);
+          setDraft(text);
+          toast.show(t("chat.recalled"), "info");
+        })
+        .catch((error: unknown) => toast.showError(toApiError(error).code));
+    },
+    [t, toast],
+  );
+
+  const forwardTo = (targets: ForwardTarget[]) => {
     const message = forwarding;
     setForwarding(null);
-    if (!message) return;
-    void deliver(
-      sendMessage({
-        messagesArrayID: target.messagesArrayID,
-        senderId: userId,
-        receiverId: target.peer._id,
-        type: "text",
-        text: message.text,
+    if (!message || targets.length === 0) return;
+    const toChat = async (target: ForwardTarget): Promise<Conversation | null> => {
+      if (target.kind === "chat") return target.conversation;
+      // Someone from my contacts with no chat yet: open one first.
+      const opened = await dispatch(openConversation({ userId: target.userId }));
+      if (openConversation.fulfilled.match(opened)) return opened.payload;
+      toast.showError(opened.payload);
+      return null;
+    };
+    void Promise.all(
+      targets.map(async (target) => {
+        const chat = await toChat(target);
+        if (!chat) return false;
+        return deliver(
+          sendMessage({
+            messagesArrayID: chat.messagesArrayID,
+            senderId: userId,
+            receiverId: chat.peer._id,
+            type: message.type,
+            text: message.text,
+            forward: message,
+          }),
+        );
       }),
-    ).then((sent) => {
-      if (sent) toast.show(t("chat.forwarded"), "success");
+    ).then((results) => {
+      const sent = results.filter(Boolean).length;
+      if (sent) toast.show(t("chat.forwardedTo", { count: sent }), "success");
     });
   };
 
@@ -884,6 +939,8 @@ export default function ChatScreen() {
             onOpenVideo={openVideo}
             onOpenViewOnce={openViewOnce}
             onOpenLink={openUrl}
+            onRecall={recall}
+            onOpenContact={openContact}
             onOpenProfile={openProProfile}
             onOpenGame={openGame}
           />
@@ -1563,7 +1620,8 @@ export default function ChatScreen() {
       <ForwardSheet
         visible={forwarding !== null}
         onClose={() => setForwarding(null)}
-        onPick={forwardTo}
+        onSend={forwardTo}
+        excludeId={forwarding?.messagesArrayID}
       />
       <MediaViewer media={viewer} onClose={() => setViewer(null)} />
       <Sheet
@@ -1622,6 +1680,17 @@ export default function ChatScreen() {
             <MediumText fontSize={16}>{label}</MediumText>
           </Pressable>
         ))}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            setAttachOpen(false);
+            router.push({ pathname: "/chat/share-contact", params: { id: messagesArrayID } });
+          }}
+          style={({ pressed }) => [styles.attachRow, { opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Contact size={20} color={colors.white} />
+          <MediumText fontSize={16}>{t("chat.shareContact")}</MediumText>
+        </Pressable>
         <Pressable
           accessibilityRole="switch"
           accessibilityState={{ checked: viewOnce }}

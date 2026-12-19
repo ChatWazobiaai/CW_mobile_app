@@ -1,4 +1,4 @@
-import { AudioLines, Check, Eye, EyeClosed, EyeOff, Gamepad2, Play, ChevronDown, CircleAlert, CircleDashed, CornerUpLeft, Languages, Coins, IdCard } from 'lucide-react-native';
+import { AudioLines, Check, Eye, EyeClosed, EyeOff, Gamepad2, Play, ChevronDown, CircleAlert, CircleDashed, CornerUpLeft, Languages, Coins, IdCard, Forward, Ban, Pencil, MessageSquareText, UserPlus } from 'lucide-react-native';
 import { memo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -7,7 +7,7 @@ import { Avatar, BoldText, MediumText, ProgressBar, RegularText, CachedImage } f
 import { useUploadProgress } from '@/hooks/useUploadProgress';
 import { usePlayback } from '@/services/audioPlayback';
 import { colors, radius } from '@/theme';
-import type { Message } from '@/types/shared';
+import type { ContactCard, Message } from '@/types/shared';
 import { formatClock, formatDay, isSameDay } from '@/utils/time';
 
 /** A time in the message's timeline: just the clock today, with the day otherwise. */
@@ -46,6 +46,10 @@ interface MessageBubbleProps {
   onOpenLink?: (url: string) => void;
   /** Opens a shared professional profile. */
   onOpenProfile?: (userId: string) => void;
+  /** My deleted text message: put its words back in the composer to edit and resend. */
+  onRecall?: (message: Message) => void;
+  /** A shared contact: message them, or invite them if they aren't on ChatWazobia. */
+  onOpenContact?: (card: ContactCard) => void;
 }
 
 /** Drawn inside the bubble; on my black bubbles the grey marks read as light grey. */
@@ -108,6 +112,8 @@ function MessageBubbleBase({
   onOpenViewOnce,
   onOpenLink,
   onOpenProfile,
+  onRecall,
+  onOpenContact,
 }: MessageBubbleProps) {
   const { t } = useTranslation();
   // A voice note's words (or their translation) show right away, so it can simply be read.
@@ -135,12 +141,22 @@ function MessageBubbleBase({
   const isMedia = (message.type === 'image' || message.type === 'video') && !message.viewOnce;
   const [showTimes, setShowTimes] = useState(false);
 
+  if (message.deleteTrue) return <DeletedRow message={message} mine={mine} onRecall={onRecall} />;
+
   const statusLabel = failed
     ? t('chat.failed')
     : t(`chat.${message.status === 'pending' ? 'sending' : message.status}`);
 
   return (
     <View style={[styles.wrap, mine ? styles.wrapMine : styles.wrapTheirs]}>
+      {message.forwarded ? (
+        <View style={[styles.forwardedRow, mine ? styles.forwardedMine : null]}>
+          <Forward size={13} color={colors.white} />
+          <MediumText fontSize={12} color={colors.white}>
+            {t('chat.forwardedLabel')}
+          </MediumText>
+        </View>
+      ) : null}
       {message.repliedMessageId ? (
         <View style={[styles.replyChip, mine ? styles.chipMine : styles.chipTheirs]}>
           <CornerUpLeft size={12} color={colors.gray} />
@@ -266,6 +282,33 @@ function MessageBubbleBase({
           </View>
         ) : null}
 
+        {message.contactCard ? (
+          <View style={[styles.profileCard, { backgroundColor: mine ? '#FFFFFF1F' : '#0000000D' }]}>
+            <View style={styles.profileTop}>
+              <Avatar uri={message.contactCard.profilePictureUrl} name={message.contactCard.name} size={44} />
+              <View style={styles.profileText}>
+                <BoldText fontSize={15} color={textColor} numberOfLines={1}>
+                  {message.contactCard.name}
+                </BoldText>
+                <RegularText fontSize={13} color={textColor} numberOfLines={1} style={styles.dim}>
+                  {message.contactCard.phoneNumber}
+                </RegularText>
+              </View>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              disabled={!onOpenContact}
+              onPress={() => onOpenContact?.(message.contactCard!)}
+              style={({ pressed }) => [styles.profileOpen, { borderTopColor: mine ? '#FFFFFF33' : '#00000014', opacity: pressed ? 0.7 : 1 }]}
+            >
+              {message.contactCard.userId ? <MessageSquareText size={15} color={textColor} /> : <UserPlus size={15} color={textColor} />}
+              <MediumText fontSize={13} color={textColor}>
+                {t(message.contactCard.userId ? 'profile.message' : 'common.invite')}
+              </MediumText>
+            </Pressable>
+          </View>
+        ) : null}
+
         {message.profileCard && !message.deleteTrue ? (
           <Pressable
             accessibilityRole="button"
@@ -299,7 +342,7 @@ function MessageBubbleBase({
           </Pressable>
         ) : null}
 
-        {message.text && !message.credits && !message.profileCard ? (
+        {message.text && !message.credits && !message.profileCard && !message.contactCard ? (
           <BoldText fontSize={15} color={textColor} selectable style={message.type === 'image' ? styles.caption : null}>
             {onOpenLink
               ? splitLinks(shownText || message.text).map((part, index) =>
@@ -446,6 +489,45 @@ const formatClip = (ms: number) => {
 };
 
 /** "View once" row: tap to open (receiver), or whether it has been opened (sender). */
+/** What's left of a deleted message, for everyone in the chat; its sender may take it back for an hour. */
+function DeletedRow({ message, mine, onRecall }: { message: Message; mine: boolean; onRecall?: (message: Message) => void }) {
+  const { t } = useTranslation();
+  const [now, setNow] = useState(() => Date.now());
+  const until = message.recallUntil ? new Date(message.recallUntil).getTime() : 0;
+  const canRecall = mine && Boolean(onRecall) && until > now;
+  // The button goes away by itself when the hour runs out.
+  useEffect(() => {
+    if (!canRecall) return;
+    const timer = setTimeout(() => setNow(Date.now()), until - now + 50);
+    return () => clearTimeout(timer);
+  }, [canRecall, until, now]);
+  return (
+    <View style={[styles.wrap, mine ? styles.wrapMine : styles.wrapTheirs]}>
+      <View style={[styles.deleted, mine ? styles.deletedMine : null]}>
+        <Ban size={14} color={colors.gray} />
+        <RegularText fontSize={14} color={colors.gray}>
+          {t(mine ? 'chat.youDeleted' : 'chat.wasDeleted')}
+        </RegularText>
+        <RegularText fontSize={11} color={colors.gray}>
+          {formatClock(message.createdAt)}
+        </RegularText>
+      </View>
+      {canRecall ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onRecall?.(message)}
+          style={({ pressed }) => [styles.recall, mine ? styles.deletedMine : null, { opacity: pressed ? 0.7 : 1 }]}
+        >
+          <Pencil size={13} color={colors.black} />
+          <MediumText fontSize={13} color={colors.black}>
+            {t('chat.editResend')}
+          </MediumText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 function ViewOnceRow({ message, mine, onOpen }: { message: Message; mine: boolean; onOpen?: (message: Message) => void }) {
   const { t } = useTranslation();
   const myId = useAppSelector((state) => state.user.user?._id ?? '');
@@ -519,6 +601,32 @@ const styles = StyleSheet.create({
   chipMine: { marginRight: 10 },
   chipTheirs: { marginLeft: 10 },
   replyText: { flexShrink: 1 },
+  deleted: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  deletedMine: { alignSelf: 'flex-end' },
+  recall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    marginTop: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    backgroundColor: colors.white,
+  },
+  forwardedRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, marginBottom: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.card },
+  forwardedMine: { alignSelf: 'flex-end' },
   bubble: { borderRadius: radius.xl, paddingHorizontal: 16, paddingVertical: 12 },
   bubbleMine: { backgroundColor: colors.bubbleMine, borderBottomRightRadius: 8 },
   bubbleTheirs: { backgroundColor: colors.bubbleTheirs, borderBottomLeftRadius: 8 },

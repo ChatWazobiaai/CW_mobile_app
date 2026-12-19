@@ -12,6 +12,13 @@ export const REACTIONS = ["❤️", "😂", "😭", "😤", "👍", "🥺", "�
 export type MessageAction =
   "reply" | "edit" | "copy" | "translate" | "hear" | "forward" | "report" | "delete";
 
+/** Text, voice notes, photos and videos; not view-once, coins, call logs, invites or cards. */
+export function canForward(message: Message): boolean {
+  if (message.deleteTrue || message.viewOnce || message.credits || message.callLog || message.gameInvite || message.profileCard || message.contactCard) return false;
+  if (message.type === "text") return Boolean(message.text.trim());
+  return Boolean(message.media?.url);
+}
+
 interface MessageActionsProps {
   message: Message | null;
   mine: boolean;
@@ -98,7 +105,7 @@ function ActionsBody({
       key: "forward",
       label: t("chat.forward"),
       icon: Forward,
-      show: sent && message.type === "text",
+      show: sent && canForward(message),
     },
     {
       key: "report",

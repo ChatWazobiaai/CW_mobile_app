@@ -37,6 +37,7 @@ export default function NewCallScreen() {
       <ScreenHeader title={t('calls.newCall')} subtitle={t('calls.selectContact')} />
       <ContactPicker
         showInvites={false}
+        recentFirst
         onPick={(contact) => call(contact, preferred)}
         emptyText={t('calls.noContacts')}
         renderActions={(contact) => (

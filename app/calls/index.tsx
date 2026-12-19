@@ -1,5 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { CalendarClock, Phone, Plus, PhoneIncoming, PhoneMissed, PhoneOutgoing, Video, X } from 'lucide-react-native';
+import { SwipeRow } from '@/components/chat/SwipeRow';
+import { CalendarClock, Phone, Pin, PinOff, Plus, Star, StarOff, Trash2, PhoneIncoming, PhoneMissed, PhoneOutgoing, Video, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View, Platform } from 'react-native';
@@ -22,9 +23,10 @@ import { useCall } from '@/providers/CallProvider';
 import { useDialog } from '@/providers/DialogProvider';
 import { useSchedule } from '@/providers/ScheduleProvider';
 import { useToast } from '@/providers/ToastProvider';
-import { toApiError } from '@/services/api';
+import { api, toApiError } from '@/services/api';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { callsSeenAt, fetchCalls, isMissedCall } from '@/store/slices/callsSlice';
+import { callsRemoved, callsSeenAt, fetchCalls, isMissedCall } from '@/store/slices/callsSlice';
+import { updateProfile } from '@/store/slices/userSlice';
 import { saveCallsSeen } from '@/services/snapshot';
 import { colors, radius } from '@/theme';
 import type { CallRecord, CallType, ScheduledCall } from '@/types/shared';
@@ -33,7 +35,12 @@ import { formatDuration, formatListTime, formatScheduleTime } from '@/utils/time
 /** Missed calls stand out in red, like the end-call button. */
 const MISSED_RED = '#E5383B';
 
-type Filter = 'all' | 'missed';
+type Filter = 'all' | 'missed' | 'favourites';
+const NONE: string[] = [];
+/** Past the Schedule button, its icon shows in the header. */
+const SCROLLED_AT = 120;
+/** Same limit the server keeps. */
+const MAX_PINNED = 5;
 
 const isMissed = isMissedCall;
 
@@ -47,6 +54,11 @@ export default function CallsScreen() {
   const toast = useToast();
   const { items, loading } = useAppSelector((state) => state.calls);
   const [filter, setFilter] = useState<Filter>('all');
+  const [scrolled, setScrolled] = useState(false);
+  // One swiped-open row at a time.
+  const [openRow, setOpenRow] = useState<{ id: string; side: 'left' | 'right' } | null>(null);
+  const pinnedPeers = useAppSelector((state) => state.user.user?.pinnedCallPeers ?? NONE);
+  const favouritePeers = useAppSelector((state) => state.user.user?.favouriteCallPeers ?? NONE);
   // The Voice call / Video call toggle picks which kind of call log is listed.
   const [kind, setKind] = useState<CallType>('audio');
   const [refreshing, setRefreshing] = useState(false);
@@ -75,12 +87,33 @@ export default function CallsScreen() {
 
   const data = useMemo(() => {
     const ofKind = items.filter((call) => call.type === kind);
-    const base = filter === 'missed' ? ofKind.filter(isMissed) : ofKind;
+    const base =
+      filter === 'missed' ? ofKind.filter(isMissed) : filter === 'favourites' ? ofKind.filter((call) => favouritePeers.includes(call.peer._id)) : ofKind;
     const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase();
     const needle = fold(query.trim());
-    if (!needle) return base;
-    return base.filter((call) => fold(`${call.peer.name} ${call.peer.phoneNumber}`).includes(needle));
-  }, [filter, items, kind, query]);
+    const matching = needle ? base.filter((call) => fold(`${call.peer.name} ${call.peer.phoneNumber}`).includes(needle)) : base;
+    // Calls with pinned people come first, in pin order; the rest stay newest first.
+    const rank = (call: CallRecord) => {
+      const index = pinnedPeers.indexOf(call.peer._id);
+      return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+    };
+    return [...matching].sort((a, b) => rank(a) - rank(b));
+  }, [favouritePeers, filter, items, kind, pinnedPeers, query]);
+
+  const saveLists = (changes: { pinnedCallPeers?: string[]; favouriteCallPeers?: string[] }) => {
+    void dispatch(updateProfile(changes)).then((result) => {
+      if (updateProfile.rejected.match(result)) toast.showError(result.payload);
+    });
+  };
+  const togglePin = (peerId: string) => {
+    if (pinnedPeers.includes(peerId)) saveLists({ pinnedCallPeers: pinnedPeers.filter((id) => id !== peerId) });
+    else if (pinnedPeers.length >= MAX_PINNED) toast.show(t('chats.pinLimit', { count: MAX_PINNED }), 'info');
+    else saveLists({ pinnedCallPeers: [peerId, ...pinnedPeers] });
+  };
+  const toggleFavourite = (peerId: string) =>
+    saveLists({
+      favouriteCallPeers: favouritePeers.includes(peerId) ? favouritePeers.filter((id) => id !== peerId) : [peerId, ...favouritePeers],
+    });
 
   const describe = (call: CallRecord): string => {
     if (isMissed(call)) return t('calls.missedCall');
@@ -145,10 +178,34 @@ export default function CallsScreen() {
     </View>
   );
 
+  const removeCalls = (ids: string[]) => {
+    // Gone from the list at once; the server copy follows.
+    dispatch(callsRemoved(ids));
+    void api.deleteCalls(ids).catch((error: unknown) => {
+      toast.show(toApiError(error).message, 'error');
+      void dispatch(fetchCalls());
+    });
+  };
   const renderItem = ({ item }: { item: CallRecord }) => {
     const missed = isMissed(item);
     const Direction = missed ? PhoneMissed : item.direction === 'incoming' ? PhoneIncoming : PhoneOutgoing;
+    const isPinned = pinnedPeers.includes(item.peer._id);
+    const isFavourite = favouritePeers.includes(item.peer._id);
     return (
+      <SwipeRow
+        left={[
+          { key: 'pin', label: t(isPinned ? 'chats.unpin' : 'chats.pin'), icon: isPinned ? PinOff : Pin, onPress: () => togglePin(item.peer._id) },
+          {
+            key: 'fav',
+            label: t(isFavourite ? 'chats.unfavourite' : 'chats.favourite'),
+            icon: isFavourite ? StarOff : Star,
+            onPress: () => toggleFavourite(item.peer._id),
+          },
+        ]}
+        right={[{ key: 'delete', label: t('calls.deleteCall'), icon: Trash2, tone: 'danger', onPress: () => removeCalls([item.callId]) }]}
+        open={openRow?.id === item._id ? openRow.side : null}
+        onOpenChange={(side) => setOpenRow(side ? { id: item._id, side } : null)}
+      >
       <View style={styles.row}>
         <Avatar uri={item.peer.profilePictureUrl} name={item.peer.name} size={50} online={item.peer.online} />
         <View style={styles.text}>
@@ -160,6 +217,8 @@ export default function CallsScreen() {
             <RegularText fontSize={13} color={missed ? MISSED_RED : colors.gray} numberOfLines={1} style={styles.metaText}>
               {describe(item)} · {formatListTime(item.startedAt)}
             </RegularText>
+            {isFavourite ? <Star size={13} color={colors.gray} accessibilityLabel={t('chats.favourite')} /> : null}
+            {isPinned ? <Pin size={13} color={colors.gray} accessibilityLabel={t('chats.pinned')} /> : null}
           </View>
         </View>
         <IconButton
@@ -170,46 +229,44 @@ export default function CallsScreen() {
           {item.type === 'video' ? <Video size={18} color={colors.primary} /> : <Phone size={18} color={colors.primary} />}
         </IconButton>
       </View>
+      </SwipeRow>
     );
   };
 
-  return (
-    <Screen>
-      <ScreenHeader
-        title={t('calls.title')}
-        right={
-          <IconButton
-            label={t('calls.newCall')}
-            onPress={() => router.push({ pathname: '/calls/new', params: { type: kind } })}
-            backgroundColor={colors.primaryFaded}
+  const kindToggle = (
+    <View style={styles.kindToggle} accessibilityRole="tablist">
+      {(
+        [
+          { key: 'audio', Icon: Phone, label: t('calls.newVoice') },
+          { key: 'video', Icon: Video, label: t('calls.newVideo') },
+        ] as const
+      ).map(({ key, Icon, label }) => {
+        const active = kind === key;
+        return (
+          <Pressable
+            key={key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => setKind(key)}
+            style={[styles.kindOption, active ? styles.tabActive : null]}
           >
-            <Plus size={20} color={colors.primary} />
-          </IconButton>
-        }
-      />
-      <ConnectionBanner />
+            <Icon size={15} color={active ? colors.black : colors.white} />
+            <MediumText fontSize={13} color={active ? colors.black : colors.white}>
+              {label}
+            </MediumText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  // Everything above the call list scrolls with it.
+  const header = (
+    <View>
       <RegularText fontSize={14} color={colors.gray} style={styles.description}>
         {t('calls.description')}
       </RegularText>
-
-      <View style={styles.actions}>
-        <Button
-          compact
-          variant={kind === 'audio' ? 'primary' : 'outline'}
-          title={t('calls.newVoice')}
-          icon={<Phone size={18} color={kind === 'audio' ? colors.black : colors.white} />}
-          onPress={() => setKind('audio')}
-          style={styles.action}
-        />
-        <Button
-          compact
-          variant={kind === 'video' ? 'primary' : 'outline'}
-          title={t('calls.newVideo')}
-          icon={<Video size={18} color={kind === 'video' ? colors.black : colors.white} />}
-          onPress={() => setKind('video')}
-          style={styles.action}
-        />
-      </View>
+      {kindToggle}
       <Button
         compact
         variant="outline"
@@ -220,7 +277,7 @@ export default function CallsScreen() {
       />
 
       <View style={styles.tabs}>
-        {(['all', 'missed'] as const).map((key) => {
+        {(['all', 'missed', 'favourites'] as const).map((key) => {
           const active = filter === key;
           return (
             <Pressable
@@ -243,6 +300,33 @@ export default function CallsScreen() {
           <SearchField value={query} onChangeText={setQuery} placeholder={t('calls.searchCalls')} clearLabel={t('chats.clearSearch')} />
         </View>
       ) : null}
+      {upcoming}
+    </View>
+  );
+
+  return (
+    <Screen>
+      <ScreenHeader
+        title={t('calls.title')}
+        right={
+          <View style={styles.headerIcons}>
+            {/* Once the Schedule button scrolls away, it waits up here. */}
+            {scrolled ? (
+              <IconButton label={t('schedule.title')} onPress={() => router.push('/calls/schedule')} backgroundColor={colors.primaryFaded}>
+                <CalendarClock size={19} color={colors.primary} />
+              </IconButton>
+            ) : null}
+            <IconButton
+              label={t('calls.newCall')}
+              onPress={() => router.push({ pathname: '/calls/new', params: { type: kind } })}
+              backgroundColor={colors.primaryFaded}
+            >
+              <Plus size={20} color={colors.primary} />
+            </IconButton>
+          </View>
+        }
+      />
+      <ConnectionBanner />
 
       <FlatList
         data={data}
@@ -256,7 +340,12 @@ export default function CallsScreen() {
         removeClippedSubviews={Platform.OS === 'android'}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
-        ListHeaderComponent={upcoming}
+        ListHeaderComponent={header}
+        onScroll={(event) => {
+          const past = event.nativeEvent.contentOffset.y > SCROLLED_AT;
+          if (past !== scrolled) setScrolled(past);
+        }}
+        scrollEventThrottle={32}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.primary} />
         }
@@ -264,10 +353,14 @@ export default function CallsScreen() {
           loading ? (
             <ShimmerList rows={8} avatar={46} />
           ) : (
-            <EmptyState
-              icon={<Phone size={30} color={colors.primary} />}
-              title={t(filter === 'missed' ? 'calls.emptyMissed' : kind === 'video' ? 'calls.emptyVideo' : 'calls.empty')}
-            />
+            filter === 'favourites' && !query.trim() ? (
+              <EmptyState icon={<Star size={30} color={colors.gray} />} title={t('calls.noFavourites')} message={t('calls.noFavouritesHint')} />
+            ) : (
+              <EmptyState
+                icon={<Phone size={30} color={colors.primary} />}
+                title={t(filter === 'missed' ? 'calls.emptyMissed' : kind === 'video' ? 'calls.emptyVideo' : 'calls.empty')}
+              />
+            )
           )
         }
       />
@@ -278,8 +371,16 @@ export default function CallsScreen() {
 const styles = StyleSheet.create({
   search: { marginBottom: 10 },
   description: { marginBottom: 14 },
-  actions: { flexDirection: 'row', gap: 10 },
-  action: { flex: 1 },
+  headerIcons: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  kindToggle: {
+    flexDirection: 'row',
+    alignSelf: 'flex-start',
+    gap: 4,
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    padding: 4,
+  },
+  kindOption: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill },
   scheduleButton: { marginTop: 10 },
   upcoming: { gap: 8, marginBottom: 4 },
   scheduled: {

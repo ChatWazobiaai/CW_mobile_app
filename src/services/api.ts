@@ -151,7 +151,7 @@ export interface OtpTicket {
 }
 
 export type ProfileUpdate = Partial<
-  Pick<User, 'username' | 'profilePictureUrl' | 'language' | 'translationLanguage' | 'autoTranslate' | 'readReceipts' | 'readAloudVoice' | 'promoPushes'>
+  Pick<User, 'username' | 'profilePictureUrl' | 'language' | 'translationLanguage' | 'autoTranslate' | 'readReceipts' | 'readAloudVoice' | 'promoPushes' | 'pinnedChats' | 'favouriteChats' | 'pinnedCallPeers' | 'favouriteCallPeers'>
 > & { handle?: string };
 
 export const api = {
@@ -170,6 +170,12 @@ export const api = {
   confirmContactChange: (codes: { oldCode?: string; newCode: string }) =>
     request<{ user: User }>({ method: 'POST', url: '/api/auth/change/confirm', data: codes }).then((data) => data.user),
   removeEmail: () => request<{ user: User }>({ method: 'DELETE', url: '/api/auth/email' }).then((data) => data.user),
+  /** Silences a chat's notifications until a time, or turns them back on with null. */
+  muteChat: (messagesArrayID: string, until: string | null) =>
+    request<{ user: User }>({ method: 'PUT', url: `/api/messages/chats/${messagesArrayID}/mute`, data: { until } }).then((data) => data.user),
+  /** Deletes a chat for me only. */
+  deleteChat: (messagesArrayID: string) =>
+    request<{ user: User }>({ method: 'DELETE', url: `/api/messages/chats/${messagesArrayID}` }).then((data) => data.user),
   updateProfile: (changes: ProfileUpdate) =>
     request<{ user: User }>({ method: 'PUT', url: '/api/auth/update', data: changes }).then((data) => data.user),
 
@@ -283,6 +289,8 @@ export const api = {
       timeout: 90_000,
     }).then((data) => data.message),
 
+  /** Deletes calls from my log only. */
+  deleteCalls: (callIds: string[]) => request<null>({ method: 'POST', url: '/api/calls/delete', data: { callIds } }),
   getCalls: (filter: 'all' | 'missed') =>
     request<{ calls: CallRecord[] }>({ method: 'GET', url: '/api/calls', params: { filter } }).then(
       (data) => data.calls,

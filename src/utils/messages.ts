@@ -6,6 +6,7 @@ export function messagePreview(message: Message | null): string {
   if (!message) return '';
   if (message.deleteTrue) return i18n.t('chats.deletedMessage');
   if (message.type === 'voice') return i18n.t('chats.voiceNote');
+  if (message.contactCard) return i18n.t('chat.contactPreview', { name: message.contactCard.name });
   if (message.viewOnce) return i18n.t(message.type === 'video' ? 'chats.viewOnceVideo' : 'chats.viewOncePhoto');
   if (message.type === 'image') return message.text || i18n.t('chats.photo');
   if (message.type === 'video') return message.text || i18n.t('chats.video');

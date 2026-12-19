@@ -1,4 +1,7 @@
-import { RefreshCw, UserRoundSearch, Users } from 'lucide-react-native';
+import { SwipeRow } from '@/components/chat/SwipeRow';
+import { blockUser } from '@/hooks/useModeration';
+import { codeOf } from '@/store/helpers';
+import { Ban, RefreshCw, UserRoundSearch, Users } from 'lucide-react-native';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -33,7 +36,14 @@ interface ContactPickerProps {
   requestOnMount?: boolean;
   /** Contacts not on ChatWazobia are picked too, instead of offering an invite. */
   pickAll?: boolean;
+  /** Puts people I've been chatting with on top, most recent first. */
+  recentFirst?: boolean;
+  /** Swipe left on someone on ChatWazobia to block them. */
+  swipeToBlock?: boolean;
 }
+
+/** How many recent chats lead the list. */
+const RECENT_LIMIT = 8;
 
 export function ContactPicker({
   showInvites,
@@ -43,13 +53,17 @@ export function ContactPicker({
   emptyText,
   requestOnMount = false,
   pickAll = false,
+  recentFirst = false,
+  swipeToBlock = false,
 }: ContactPickerProps) {
+  const [openRow, setOpenRow] = useState<string | null>(null);
   const { t } = useTranslation();
   const toast = useToast();
   const dialog = useDialog();
   const dispatch = useAppDispatch();
   const userId = useAppSelector((state) => state.user.user?._id ?? null);
   const { items, loading, access } = useAppSelector((state) => state.contacts);
+  const conversations = useAppSelector((state) => state.conversations.items);
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -71,13 +85,45 @@ export function ContactPicker({
           (digits.length > 0 && contact.phoneNumber.replace(/\D/g, '').includes(digits)),
       )
       .sort((a, b) => a.contactName.localeCompare(b.contactName));
-    const registered = matches.filter((contact) => contact.contactUserId);
+    let registered = matches.filter((contact) => contact.contactUserId);
     const others = matches.filter((contact) => !contact.contactUserId);
     const result: { title: string; data: ContactEntry[] }[] = [];
+    if (recentFirst) {
+      // People from my latest one-to-one chats, newest first, whether or not contacts access is allowed.
+      // A saved contact's name wins over the name they chose in the app.
+      const byUser = new Map(items.filter((contact) => contact.contactUserId).map((contact) => [contact.contactUserId!, contact]));
+      const recent: ContactEntry[] = [];
+      for (const conversation of conversations) {
+        const peer = conversation.peer;
+        if (conversation.group || recent.some((entry) => entry.contactUserId === peer._id)) continue;
+        const saved = byUser.get(peer._id);
+        const entry: ContactEntry = saved ?? {
+          recordID: `recent:${peer._id}`,
+          contactName: peer.name,
+          phoneNumber: peer.phoneNumber ?? '',
+          contactUserId: peer._id,
+          messagesArrayID: conversation.messagesArrayID,
+          contactImage: peer.profilePictureUrl,
+          online: peer.online,
+          lastSeen: peer.lastSeen,
+        };
+        const matchesSearch =
+          !needle ||
+          entry.contactName.toLowerCase().includes(needle) ||
+          (digits.length > 0 && entry.phoneNumber.replace(/\D/g, '').includes(digits));
+        if (matchesSearch) recent.push(entry);
+        if (recent.length >= RECENT_LIMIT) break;
+      }
+      if (recent.length > 0) {
+        result.push({ title: t('chats.recentChats'), data: recent });
+        const shownIds = new Set(recent.map((entry) => entry.contactUserId));
+        registered = registered.filter((contact) => !shownIds.has(contact.contactUserId));
+      }
+    }
     if (registered.length > 0) result.push({ title: t('chats.onChatWazobia'), data: registered });
     if (showInvites && others.length > 0) result.push({ title: t('chats.inviteSection'), data: others });
     return result;
-  }, [items, query, showInvites, t]);
+  }, [conversations, items, query, recentFirst, showInvites, t]);
 
   /** Contacts added inside the app can be removed here; address-book ones live on the device. */
   const confirmRemove = (contact: ContactEntry) => {
@@ -90,6 +136,28 @@ export function ContactPicker({
         void dispatch(removeContact(contact.recordID)).then((result) => {
           if (removeContact.rejected.match(result)) toast.showError(result.payload);
         });
+      },
+    });
+  };
+
+  const confirmBlock = (contact: ContactEntry) => {
+    const peerId = contact.contactUserId;
+    if (!peerId) return;
+    dialog.confirm({
+      title: t('block.confirmTitle', { name: contact.contactName }),
+      message: t('block.confirmMessage'),
+      confirmLabel: t('block.blockShort'),
+      onConfirm: () => {
+        void blockUser({
+          _id: peerId,
+          name: contact.contactName,
+          phoneNumber: contact.phoneNumber,
+          profilePictureUrl: contact.contactImage,
+          online: contact.online,
+          lastSeen: contact.lastSeen,
+        })
+          .then(() => toast.show(t('block.blocked', { name: contact.contactName }), 'success'))
+          .catch((error: unknown) => toast.showError(codeOf(error)));
       },
     });
   };
@@ -168,7 +236,7 @@ export function ContactPicker({
         )}
         renderItem={({ item }) => {
           const registered = Boolean(item.contactUserId);
-          return (
+          const row = (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={item.contactName}
@@ -188,7 +256,7 @@ export function ContactPicker({
               </View>
               {registered ? (
                 renderActions?.(item)
-              ) : (
+              ) : pickAll ? null : (
                 <View style={styles.invite}>
                   <MediumText fontSize={13} color={colors.primary}>
                     {t('common.invite')}
@@ -196,6 +264,17 @@ export function ContactPicker({
                 </View>
               )}
             </Pressable>
+          );
+          if (!swipeToBlock || !registered) return row;
+          return (
+            <SwipeRow
+              left={[]}
+              right={[{ key: 'block', label: t('block.blockShort'), icon: Ban, tone: 'danger', onPress: () => confirmBlock(item) }]}
+              open={openRow === item.recordID ? 'right' : null}
+              onOpenChange={(side) => setOpenRow(side ? item.recordID : null)}
+            >
+              {row}
+            </SwipeRow>
           );
         }}
       />

@@ -47,6 +47,7 @@ export default function ContactsScreen() {
       <ContactPicker
         showInvites
         requestOnMount
+        swipeToBlock
         emptyText={t('contacts.empty')}
         onPick={(contact) => {
           if (contact.contactUserId) router.push({ pathname: '/user/[id]', params: { id: contact.contactUserId } });

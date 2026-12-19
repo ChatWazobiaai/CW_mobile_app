@@ -34,6 +34,8 @@ export function Sheet({ visible, onClose, children, closeLabel, centered = false
   const offset = useRef(new Animated.Value(OFFSCREEN)).current;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
 
   useEffect(() => {
     if (visible) {
@@ -54,8 +56,10 @@ export function Sheet({ visible, onClose, children, closeLabel, centered = false
         easing: Easing.in(Easing.cubic),
         useNativeDriver: true,
       }),
-    ]).start(({ finished }) => {
-      if (finished) setMounted(false);
+    ]).start(() => {
+      // Even if the slide-out was cut short, a closed sheet must not stay on screen: an
+      // invisible modal would swallow every tap. Reopening meanwhile keeps it.
+      if (!visibleRef.current) setMounted(false);
     });
   }, [visible, centered, backdrop, offset]);
 

@@ -1,5 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { MessageSquarePlus, MessagesSquare, Mic, Image as ImageIcon, Phone, PhoneMissed, Video } from 'lucide-react-native';
+import { Bell, BellOff, MessageSquarePlus, MessagesSquare, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, PinOff, Star, StarOff, Trash2, Video } from 'lucide-react-native';
+import { SwipeRow, type SwipeAction } from '@/components/chat/SwipeRow';
 import { callLogTitle, formatCallDuration } from '@/components/chat/CallLogRow';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,11 +21,21 @@ import {
   ShimmerList,
 } from '@/components/ui';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { fetchConversations } from '@/store/slices/conversationsSlice';
+import { conversationRemoved, fetchConversations } from '@/store/slices/conversationsSlice';
+import { setUser, updateProfile } from '@/store/slices/userSlice';
+import { api } from '@/services/api';
+import { useDialog } from '@/providers/DialogProvider';
+import { useToast } from '@/providers/ToastProvider';
+import { codeOf } from '@/store/helpers';
 import { colors } from '@/theme';
 import type { Conversation } from '@/types/shared';
 import { messagePreview } from '@/utils/messages';
 import { formatListTime } from '@/utils/time';
+
+const NONE: string[] = [];
+const NO_MUTES: Record<string, string> = {};
+/** Same limit the server keeps. */
+const MAX_PINNED = 5;
 
 export default function ChatsScreen() {
   const { t } = useTranslation();
@@ -33,15 +44,93 @@ export default function ChatsScreen() {
   const userId = useAppSelector((state) => state.user.user?._id ?? null);
   const { items, loaded, typing } = useAppSelector((state) => state.conversations);
   const [query, setQuery] = useState('');
+  const dialog = useDialog();
+  const toast = useToast();
+  const pinned = useAppSelector((state) => state.user.user?.pinnedChats ?? NONE);
+  const favourites = useAppSelector((state) => state.user.user?.favouriteChats ?? NONE);
+  const mutedChats = useAppSelector((state) => state.user.user?.mutedChats ?? NO_MUTES);
+  const [filter, setFilter] = useState<'all' | 'favourites'>('all');
+  // One row open at a time: opening another closes the last.
+  const [openRow, setOpenRow] = useState<{ id: string; side: 'left' | 'right' } | null>(null);
   // Matches the contact's name or phone, or the last message, ignoring case and accents.
+  // Pinned chats come first, in the order they were pinned; the rest stay newest first.
   const shown = useMemo(() => {
     const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase();
     const needle = fold(query.trim());
-    if (!needle) return items;
-    return items.filter((item) =>
-      [item.peer.name, item.peer.phoneNumber ?? '', messagePreview(item.lastMessage)].some((field) => fold(field).includes(needle)),
+    const matching = items.filter(
+      (item) =>
+        (filter === 'all' || favourites.includes(item.messagesArrayID)) &&
+        (!needle || [item.peer.name, item.peer.phoneNumber ?? '', messagePreview(item.lastMessage)].some((field) => fold(field).includes(needle))),
     );
-  }, [items, query]);
+    const rank = (item: Conversation) => {
+      const index = pinned.indexOf(item.messagesArrayID);
+      return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+    };
+    return [...matching].sort((a, b) => rank(a) - rank(b));
+  }, [favourites, filter, items, pinned, query]);
+
+  const isMuted = (id: string) => {
+    const until = mutedChats[id];
+    return Boolean(until && new Date(until).getTime() > Date.now());
+  };
+
+  const saveLists = (changes: { pinnedChats?: string[]; favouriteChats?: string[] }) => {
+    void dispatch(updateProfile(changes)).then((result) => {
+      if (updateProfile.rejected.match(result)) toast.showError(result.payload);
+    });
+  };
+  const togglePin = (id: string) => {
+    if (pinned.includes(id)) saveLists({ pinnedChats: pinned.filter((item) => item !== id) });
+    else if (pinned.length >= MAX_PINNED) toast.show(t('chats.pinLimit', { count: MAX_PINNED }), 'info');
+    else saveLists({ pinnedChats: [id, ...pinned] });
+  };
+  const toggleFavourite = (id: string) =>
+    saveLists({ favouriteChats: favourites.includes(id) ? favourites.filter((item) => item !== id) : [id, ...favourites] });
+
+  const mute = (id: string, until: string | null) => {
+    void api
+      .muteChat(id, until)
+      .then((user) => dispatch(setUser(user)))
+      .catch((error: unknown) => toast.showError(codeOf(error)));
+  };
+  const chooseMute = (item: Conversation) => {
+    if (isMuted(item.messagesArrayID)) {
+      mute(item.messagesArrayID, null);
+      return;
+    }
+    const hour = 60 * 60 * 1000;
+    const choices: { label: string; ms: number }[] = [
+      { label: t('chats.mute12h'), ms: 12 * hour },
+      { label: t('chats.mute1d'), ms: 24 * hour },
+      { label: t('chats.mute3d'), ms: 3 * 24 * hour },
+      { label: t('chats.mute7d'), ms: 7 * 24 * hour },
+      { label: t('chats.mute1m'), ms: 30 * 24 * hour },
+      { label: t('chats.mute1y'), ms: 365 * 24 * hour },
+    ];
+    dialog.show({
+      title: t('chats.muteTitle'),
+      message: item.peer.name,
+      actions: [
+        ...choices.map((choice) => ({ label: choice.label, onPress: () => mute(item.messagesArrayID, new Date(Date.now() + choice.ms).toISOString()) })),
+        { label: t('common.cancel'), style: 'cancel' as const },
+      ],
+    });
+  };
+  const confirmDelete = (item: Conversation) =>
+    dialog.confirm({
+      title: t('chats.deleteTitle'),
+      message: t('chats.deleteBody', { name: item.peer.name }),
+      confirmLabel: t('chats.delete'),
+      onConfirm: () => {
+        void api
+          .deleteChat(item.messagesArrayID)
+          .then((user) => {
+            dispatch(setUser(user));
+            dispatch(conversationRemoved(item.messagesArrayID));
+          })
+          .catch((error: unknown) => toast.showError(codeOf(error)));
+      },
+    });
 
   // Only a pull gesture shows the spinner; background reloads on focus stay silent.
   const [refreshing, setRefreshing] = useState(false);
@@ -64,11 +153,30 @@ export default function ChatsScreen() {
     const last = item.lastMessage;
     const isTyping = typing[item.messagesArrayID] === true;
     const mine = last?.senderId === userId;
+    const id = item.messagesArrayID;
+    const isPinned = pinned.includes(id);
+    const isFavourite = favourites.includes(id);
+    const muted = isMuted(id);
+    // Swipe right: pin and favourite. Swipe left: mute and delete.
+    const leftActions: SwipeAction[] = [
+      { key: 'pin', label: t(isPinned ? 'chats.unpin' : 'chats.pin'), icon: isPinned ? PinOff : Pin, onPress: () => togglePin(id) },
+      { key: 'fav', label: t(isFavourite ? 'chats.unfavourite' : 'chats.favourite'), icon: isFavourite ? StarOff : Star, onPress: () => toggleFavourite(id) },
+    ];
+    const rightActions: SwipeAction[] = [
+      { key: 'mute', label: t(muted ? 'chats.unmute' : 'chats.mute'), icon: muted ? Bell : BellOff, onPress: () => chooseMute(item) },
+      { key: 'delete', label: t('chats.delete'), icon: Trash2, tone: 'danger', onPress: () => confirmDelete(item) },
+    ];
     return (
+      <SwipeRow
+        left={leftActions}
+        right={rightActions}
+        open={openRow?.id === id ? openRow.side : null}
+        onOpenChange={(side) => setOpenRow(side ? { id, side } : null)}
+      >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={item.peer.name}
-        onPress={() => open(item)}
+        onPress={() => (openRow ? setOpenRow(null) : open(item))}
         style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
       >
         <Avatar uri={item.peer.profilePictureUrl} name={item.peer.name} size={54} online={item.peer.online} />
@@ -101,6 +209,9 @@ export default function ChatsScreen() {
                     : `${mine && last ? `${t('common.you')}: ` : ''}${messagePreview(last)}`}
               </RegularText>
             </View>
+            {muted ? <BellOff size={15} color={colors.gray} accessibilityLabel={t('chats.mutedLabel')} /> : null}
+            {isFavourite ? <Star size={15} color={colors.gray} accessibilityLabel={t('chats.favourite')} /> : null}
+            {isPinned ? <Pin size={15} color={colors.gray} accessibilityLabel={t('chats.pinned')} /> : null}
             {item.unreadCount > 0 ? (
               <View style={styles.badge} accessibilityLabel={t('chats.unread', { count: item.unreadCount })}>
                 <MediumText fontSize={12} color={colors.black}>
@@ -111,6 +222,7 @@ export default function ChatsScreen() {
           </View>
         </View>
       </Pressable>
+      </SwipeRow>
     );
   };
 
@@ -128,6 +240,21 @@ export default function ChatsScreen() {
       {items.length > 0 ? (
         <View style={styles.search}>
           <SearchField value={query} onChangeText={setQuery} placeholder={t('chats.searchChats')} clearLabel={t('chats.clearSearch')} />
+          <View style={styles.filters}>
+            {(['all', 'favourites'] as const).map((key) => (
+              <Pressable
+                key={key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: filter === key }}
+                onPress={() => setFilter(key)}
+                style={[styles.filter, filter === key ? styles.filterOn : null]}
+              >
+                <MediumText fontSize={14} color={filter === key ? colors.black : colors.white}>
+                  {t(key === 'all' ? 'chats.filterAll' : 'chats.filterFavourites')}
+                </MediumText>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
       <FlatList
@@ -150,7 +277,9 @@ export default function ChatsScreen() {
           />
         }
         ListEmptyComponent={
-          loaded && items.length > 0 ? (
+          loaded && filter === 'favourites' && !query.trim() ? (
+            <EmptyState icon={<Star size={30} color={colors.gray} />} title={t('chats.noFavourites')} message={t('chats.noFavouritesHint')} />
+          ) : loaded && items.length > 0 ? (
             <EmptyState icon={<MessagesSquare size={30} color={colors.gray} />} title={t('chats.noMatches')} message={t('chats.noMatchesHint', { query: query.trim() })} />
           ) : loaded ? (
             <EmptyState
@@ -170,7 +299,10 @@ export default function ChatsScreen() {
 
 const styles = StyleSheet.create({
   list: { flexGrow: 1, paddingBottom: 24 },
-  search: { marginBottom: 8 },
+  search: { marginBottom: 8, gap: 10 },
+  filters: { flexDirection: 'row', gap: 8 },
+  filter: { paddingHorizontal: 16, height: 34, borderRadius: 17, justifyContent: 'center', backgroundColor: colors.card },
+  filterOn: { backgroundColor: colors.pureWhite },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   text: { flex: 1, gap: 4 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },

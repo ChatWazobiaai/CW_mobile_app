@@ -36,6 +36,7 @@ export default function AddToCallScreen() {
       <ScreenHeader title={t('calls.addTitle')} subtitle={t('calls.addSubtitle')} />
       <ContactPicker
         showInvites={false}
+        recentFirst
         onPick={(contact) => {
           if (contact.contactUserId && !inCall.has(contact.contactUserId)) pick(contact);
         }}

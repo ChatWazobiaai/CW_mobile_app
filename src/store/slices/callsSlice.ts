@@ -38,6 +38,11 @@ const callsSlice = createSlice({
     callsSeenAt(state, action: PayloadAction<string | null>) {
       state.seenAt = action.payload;
     },
+    /** Calls deleted from my log. */
+    callsRemoved(state, action: PayloadAction<string[]>) {
+      const gone = action.payload;
+      state.items = state.items.filter((call) => !gone.includes(call.callId));
+    },
     resetCalls: () => initialState,
   },
   extraReducers: (builder) => {
@@ -57,7 +62,7 @@ const callsSlice = createSlice({
   },
 });
 
-export const { callsHydrated, callsSeenAt, resetCalls } = callsSlice.actions;
+export const { callsHydrated, callsSeenAt, callsRemoved, resetCalls } = callsSlice.actions;
 
 /** An incoming call nobody picked up (missed, or declined on another device). */
 export const isMissedCall = (call: CallRecord) => call.direction === 'incoming' && (call.status === 'missed' || call.status === 'rejected');

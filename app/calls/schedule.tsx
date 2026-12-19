@@ -53,7 +53,7 @@ export default function ScheduleCallScreen() {
     return (
       <Screen>
         <ScreenHeader title={t('schedule.title')} subtitle={t('schedule.pickContact')} />
-        <ContactPicker showInvites pickAll onPick={setContact} emptyText={t('schedule.noContacts')} />
+        <ContactPicker showInvites pickAll recentFirst onPick={setContact} emptyText={t('schedule.noContacts')} />
       </Screen>
     );
   }

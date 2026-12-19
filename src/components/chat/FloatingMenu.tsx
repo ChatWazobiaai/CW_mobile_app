@@ -244,6 +244,12 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const position = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const progress = useRef(items.map(() => new Animated.Value(bounds ? 0 : 1))).current;
+  // Buttons can be added later (a call's Add person); each new one needs its own animation, shown as the
+  // others are, or the fan would read an animation that isn't there.
+  while (progress.length < items.length) {
+    const shown = progress[0] as unknown as { __getValue?: () => number } | undefined;
+    progress.push(new Animated.Value(shown?.__getValue?.() ?? (bounds ? 0 : 1)));
+  }
 
   const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; active: boolean; locked: boolean }>({ timer: null, active: false, locked: false });
   const holdScale = useRef(new Animated.Value(1)).current;
