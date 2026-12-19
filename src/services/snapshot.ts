@@ -34,9 +34,47 @@ export async function saveSnapshot(userId: string, snapshot: Snapshot): Promise<
   }
 }
 
+const SEEN = 'callsSeen:v1:';
+
+/** When this account last opened the calls screen. */
+export async function loadCallsSeen(userId: string): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(SEEN + userId);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCallsSeen(userId: string, at: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(SEEN + userId, at);
+  } catch {
+    // Not saved: the missed-call count shows again next launch, which is harmless.
+  }
+}
+
+const STUDIO_SEEN = 'studioSeen:v1:';
+
+/** When this account last had the Studio open. */
+export async function loadStudioSeen(userId: string): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(STUDIO_SEEN + userId);
+  } catch {
+    return null;
+  }
+}
+
+export async function saveStudioSeen(userId: string, at: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(STUDIO_SEEN + userId, at);
+  } catch {
+    // Not saved: the count may show again next launch, which is harmless.
+  }
+}
+
 export async function clearSnapshots(): Promise<void> {
   try {
-    const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(PREFIX));
+    const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(PREFIX) || key.startsWith(SEEN) || key.startsWith(STUDIO_SEEN));
     if (keys.length) await AsyncStorage.multiRemove(keys);
   } catch {
     // Nothing more to do.

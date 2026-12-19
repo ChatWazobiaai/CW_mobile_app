@@ -119,6 +119,7 @@ export const yo: Translations = {
     assistant: "Aunty Sabi",
   },
   home: {
+    newCount: "{{name}}, {{count}} tuntun",
     welcome: "Ẹ káàbọ̀, {{name}}",
     welcomeGreeting: "Ẹ káàbọ̀,",
     chat: "Ìfọ̀rọ̀wérọ̀",

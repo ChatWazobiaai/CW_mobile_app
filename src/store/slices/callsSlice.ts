@@ -10,9 +10,11 @@ interface CallsState {
   items: CallRecord[];
   loading: boolean;
   error: LocalErrorCode | null;
+  /** When the calls screen was last opened; missed calls after it count as unseen. */
+  seenAt: string | null;
 }
 
-const initialState: CallsState = { items: [], loading: false, error: null };
+const initialState: CallsState = { items: [], loading: false, error: null, seenAt: null };
 
 export const fetchCalls = createAsyncThunk<CallRecord[], void, ThunkConfig>(
   'calls/fetch',
@@ -33,6 +35,9 @@ const callsSlice = createSlice({
     callsHydrated(state, action: PayloadAction<CallRecord[]>) {
       if (state.items.length === 0) state.items = action.payload;
     },
+    callsSeenAt(state, action: PayloadAction<string | null>) {
+      state.seenAt = action.payload;
+    },
     resetCalls: () => initialState,
   },
   extraReducers: (builder) => {
@@ -52,5 +57,8 @@ const callsSlice = createSlice({
   },
 });
 
-export const { callsHydrated, resetCalls } = callsSlice.actions;
+export const { callsHydrated, callsSeenAt, resetCalls } = callsSlice.actions;
+
+/** An incoming call nobody picked up (missed, or declined on another device). */
+export const isMissedCall = (call: CallRecord) => call.direction === 'incoming' && (call.status === 'missed' || call.status === 'rejected');
 export default callsSlice.reducer;

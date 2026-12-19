@@ -23,16 +23,15 @@ import { useSchedule } from '@/providers/ScheduleProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { toApiError } from '@/services/api';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { fetchCalls } from '@/store/slices/callsSlice';
+import { callsSeenAt, fetchCalls, isMissedCall } from '@/store/slices/callsSlice';
+import { saveCallsSeen } from '@/services/snapshot';
 import { colors, radius } from '@/theme';
 import type { CallRecord, ScheduledCall } from '@/types/shared';
 import { formatDuration, formatListTime, formatScheduleTime } from '@/utils/time';
 
 type Filter = 'all' | 'missed';
 
-function isMissed(call: CallRecord): boolean {
-  return call.direction === 'incoming' && (call.status === 'missed' || call.status === 'rejected');
-}
+const isMissed = isMissedCall;
 
 export default function CallsScreen() {
   const { t } = useTranslation();
@@ -52,10 +51,20 @@ export default function CallsScreen() {
     setRefreshing(false);
   };
 
+  const userId = useAppSelector((state) => state.user.user?._id ?? null);
+  // Opening the calls screen counts as seeing every missed call so far.
   useFocusEffect(
     useCallback(() => {
       void dispatch(fetchCalls());
-    }, [dispatch]),
+      const markSeen = () => {
+        const now = new Date().toISOString();
+        dispatch(callsSeenAt(now));
+        if (userId) void saveCallsSeen(userId, now);
+      };
+      markSeen();
+      // Also on leaving, so calls missed while the screen was open don't count afterwards.
+      return markSeen;
+    }, [dispatch, userId]),
   );
 
   const data = useMemo(() => {

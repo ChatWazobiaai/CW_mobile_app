@@ -393,6 +393,8 @@ interface HomeWheelProps {
   width: number;
   onOpen: (feature: FeatureKey) => void;
   onChange?: (index: number) => void;
+  /** Counts shown on a feature's icon, such as unread messages; zero shows nothing. */
+  badges?: Partial<Record<FeatureKey, number>>;
 }
 
 /**
@@ -404,7 +406,7 @@ interface HomeWheelProps {
  * the ring; the selected tile breathes, pops in with a spinning icon and sends out a ripple on every
  * change; glows bob; sparks rise from the haze; arrows nudge. All extras stop with Reduce Motion.
  */
-export function HomeWheel({ width, onOpen, onChange }: HomeWheelProps) {
+export function HomeWheel({ width, onOpen, onChange, badges }: HomeWheelProps) {
   const { t } = useTranslation();
   const reduce = useReduceMotion();
   const ring = Math.min(width * 0.72, 290);
@@ -810,11 +812,13 @@ export function HomeWheel({ width, onOpen, onChange }: HomeWheelProps) {
               >
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={
-                    isSelected
+                  accessibilityLabel={(() => {
+                    const name = isSelected
                       ? t("home.open", { name: t(`home.${feature}`) })
-                      : t(`home.${feature}`)
-                  }
+                      : t(`home.${feature}`);
+                    const count = badges?.[feature] ?? 0;
+                    return count > 0 ? t("home.newCount", { name, count }) : name;
+                  })()}
                   onPressIn={() =>
                     isSelected &&
                     Animated.spring(pressScale, {
@@ -980,6 +984,23 @@ export function HomeWheel({ width, onOpen, onChange }: HomeWheelProps) {
                       {t(`home.${feature}`)}
                     </MediumText>
                   </Animated.View>
+                  {badges?.[feature] ? (
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        styles.badge,
+                        {
+                          // Hugs the icon's top-right corner, whether it is the big tile or a glow.
+                          left: box / 2 + (isSelected ? tile * 0.32 : glow * 0.38),
+                          top: box / 2 - (isSelected ? tile * 0.5 : glow * 0.62) - 6,
+                        },
+                      ]}
+                    >
+                      <MediumText fontSize={12} color={colors.black} center>
+                        {badges[feature]! > 99 ? "99+" : String(badges[feature])}
+                      </MediumText>
+                    </View>
+                  ) : null}
                 </Pressable>
               </Animated.View>
             );
@@ -1013,6 +1034,18 @@ const styles = StyleSheet.create({
     position: "absolute",
     alignItems: "center",
     justifyContent: "center",
+  },
+  badge: {
+    position: "absolute",
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 6,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.white,
+    borderWidth: 2,
+    borderColor: colors.black,
   },
   slotHit: {
     width: "100%",

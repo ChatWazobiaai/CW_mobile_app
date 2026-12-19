@@ -119,6 +119,7 @@ export const ha: Translations = {
     assistant: "Aunty Sabi",
   },
   home: {
+    newCount: "{{name}}, sababbi {{count}}",
     welcome: "Barka da zuwa, {{name}}",
     welcomeGreeting: "Barka da zuwa,",
     chat: "Hira",

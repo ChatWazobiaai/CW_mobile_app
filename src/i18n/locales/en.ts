@@ -117,6 +117,7 @@ export const en = {
     assistant: 'Aunty Sabi',
   },
   home: {
+    newCount: "{{name}}, {{count}} new",
     welcome: 'Welcome, {{name}}',
     welcomeGreeting: 'Welcome,',
     chat: 'Chat',

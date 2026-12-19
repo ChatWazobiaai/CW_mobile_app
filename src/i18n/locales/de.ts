@@ -119,6 +119,7 @@ export const de: Translations = {
     assistant: 'Aunty Sabi',
   },
   home: {
+    newCount: "{{name}}, {{count}} neu",
     welcome: 'Willkommen, {{name}}',
     welcomeGreeting: 'Willkommen,',
     chat: 'Chats',

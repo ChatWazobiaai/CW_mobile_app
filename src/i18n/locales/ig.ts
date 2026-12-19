@@ -119,6 +119,7 @@ export const ig: Translations = {
     assistant: "Aunty Sabi",
   },
   home: {
+    newCount: "{{name}}, {{count}} ọhụrụ",
     welcome: "Nnọọ, {{name}}",
     welcomeGreeting: "Nnọọ,",
     chat: "Mkparịta ụka",

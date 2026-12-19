@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '@/providers/ToastProvider';
 import { api, toApiError } from '@/services/api';
 import { getSocket } from '@/services/socket';
+import { loadStudioSeen, saveStudioSeen } from '@/services/snapshot';
 import { editImage, type LocalFile } from '@/services/uploads';
 import { useAppSelector } from '@/store/hooks';
 import type { Creation, StudioJob, StudioQuota } from '@/types/shared';
@@ -22,6 +23,8 @@ interface StudioJobsValue {
   onCreation: (listener: CreationListener) => () => void;
   /** While the Studio is on screen it shows finished pictures itself, so no toast is needed. */
   setWatching: (watching: boolean) => void;
+  /** Finished pictures not looked at yet (made since the Studio was last open). */
+  unseen: number;
 }
 
 const StudioJobsContext = createContext<StudioJobsValue | null>(null);
@@ -39,6 +42,23 @@ export function StudioJobsProvider({ children }: { children: React.ReactNode }) 
   const [quota, setQuota] = useState<StudioQuota | null>(null);
   const listeners = useRef(new Set<CreationListener>());
   const watching = useRef(false);
+  const [unseen, setUnseen] = useState(0);
+
+  // Pictures made since the Studio was last open, including ones that finished while the app was closed.
+  const countUnseen = useCallback((id: string) => {
+    Promise.all([api.getCreations(), loadStudioSeen(id)])
+      .then(([creations, seen]) => {
+        if (watching.current) return;
+        // Never opened on this phone: nothing to flag yet, start counting from now.
+        if (!seen) {
+          void saveStudioSeen(id, new Date().toISOString());
+          setUnseen(0);
+          return;
+        }
+        setUnseen(creations.filter((creation) => creation.createdAt > seen).length);
+      })
+      .catch(() => undefined);
+  }, []);
 
   const refresh = useCallback(() => {
     api
@@ -54,8 +74,10 @@ export function StudioJobsProvider({ children }: { children: React.ReactNode }) 
     if (!userId) {
       setJobs([]);
       setQuota(null);
+      setUnseen(0);
       return undefined;
     }
+    countUnseen(userId);
     const socket = getSocket();
     // Also on every reconnect: a job may have finished while the socket was down.
     socket.on('connect', refresh);
@@ -68,7 +90,10 @@ export function StudioJobsProvider({ children }: { children: React.ReactNode }) 
       setJobs((current) => current.filter((item) => item._id !== jobId));
       setQuota(next);
       listeners.current.forEach((listener) => listener(creation));
-      if (!watching.current) toast.show(t('studio.ready'), 'success');
+      if (!watching.current) {
+        toast.show(t('studio.ready'), 'success');
+        setUnseen((count) => count + 1);
+      }
     });
     socket.on('studio:failed', ({ jobId, code, quota: next }) => {
       setJobs((current) => current.filter((item) => item._id !== jobId));
@@ -81,7 +106,7 @@ export function StudioJobsProvider({ children }: { children: React.ReactNode }) 
       socket.off('studio:done');
       socket.off('studio:failed');
     };
-  }, [refresh, t, toast, userId]);
+  }, [countUnseen, refresh, t, toast, userId]);
 
   const start = useCallback(
     async (prompt: string, file?: LocalFile) => {
@@ -107,13 +132,19 @@ export function StudioJobsProvider({ children }: { children: React.ReactNode }) 
     };
   }, []);
 
-  const setWatching = useCallback((value: boolean) => {
-    watching.current = value;
-  }, []);
+  const setWatching = useCallback(
+    (value: boolean) => {
+      watching.current = value;
+      // Opening or leaving the Studio means everything so far has been seen.
+      setUnseen(0);
+      if (userId) void saveStudioSeen(userId, new Date().toISOString());
+    },
+    [userId],
+  );
 
   const value = useMemo(
-    () => ({ jobs, quota, setQuota, start, onCreation, setWatching }),
-    [jobs, quota, start, onCreation, setWatching],
+    () => ({ jobs, quota, setQuota, start, onCreation, setWatching, unseen }),
+    [jobs, quota, start, onCreation, setWatching, unseen],
   );
 
   return <StudioJobsContext.Provider value={value}>{children}</StudioJobsContext.Provider>;

@@ -7,10 +7,10 @@ import messagesReducer from './slices/messagesSlice';
 import otpReducer from './slices/otpSlice';
 import preferencesReducer, { persistPreferences } from './slices/preferencesSlice';
 import userReducer from './slices/userSlice';
-import { callsHydrated } from './slices/callsSlice';
+import { callsHydrated, callsSeenAt } from './slices/callsSlice';
 import { contactsHydrated } from './slices/contactsSlice';
 import { conversationsHydrated } from './slices/conversationsSlice';
-import { loadSnapshot, saveSnapshot } from '@/services/snapshot';
+import { loadCallsSeen, loadSnapshot, saveSnapshot } from '@/services/snapshot';
 
 export const store = configureStore({
   reducer: {
@@ -50,6 +50,9 @@ store.subscribe(() => {
     snapshotReady = false;
     if (snapshotTimer) clearTimeout(snapshotTimer);
     if (!userId) return;
+    void loadCallsSeen(userId).then((seen) => {
+      if (snapshotUser === userId) store.dispatch(callsSeenAt(seen));
+    });
     void loadSnapshot(userId).then((saved) => {
       if (snapshotUser !== userId) return; // Signed out or switched account meanwhile.
       if (saved) {
