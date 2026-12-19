@@ -260,6 +260,7 @@ export const pcm: Translations = {
     noWordsHeard: "We no hear any word for this voice note",
     transcriptionFailed: "We no fit write down this voice note.",
     recording: "E dey record",
+    lockRecording: "Lock am make e dey record, you no need hold",
     recordHint: "Tap the microphone make you record voice note",
     cancelRecording: "Cancel the recording",
     sendRecording: "Send voice note",

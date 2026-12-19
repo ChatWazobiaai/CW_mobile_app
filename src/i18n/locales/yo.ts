@@ -260,6 +260,7 @@ export const yo: Translations = {
     noWordsHeard: "A kò gbọ́ ọ̀rọ̀ kankan nínú ohùn yìí",
     transcriptionFailed: "A kò lè kọ ohùn yìí sílẹ̀.",
     recording: "Ń gbà sílẹ̀",
+    lockRecording: "Tì gbígbàsílẹ̀ mọ́, kò sí ìdí láti dì í mú",
     recordHint: "Tẹ máíkì láti gba ohùn sílẹ̀",
     cancelRecording: "Fagilé ìgbàsílẹ̀",
     sendRecording: "Fi ohùn ránṣẹ́",

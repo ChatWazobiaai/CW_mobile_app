@@ -260,6 +260,7 @@ export const fr: Translations = {
     noWordsHeard: "Aucune parole entendue dans ce message vocal",
     transcriptionFailed: 'Impossible de transcrire cette note vocale.',
     recording: 'Enregistrement',
+    lockRecording: "Verrouiller l'enregistrement, sans maintenir",
     recordHint: 'Touchez le micro pour enregistrer une note vocale',
     cancelRecording: "Annuler l'enregistrement",
     sendRecording: 'Envoyer la note vocale',

@@ -260,6 +260,7 @@ export const ig: Translations = {
     noWordsHeard: "Anụghị okwu ọ bụla n'ozi olu a",
     transcriptionFailed: "Anyị enweghị ike ide ozi olu a.",
     recording: "Na-edekọ",
+    lockRecording: "Kpọchie ndekọ, ọ dịghị mkpa ijide ya",
     recordHint: "Pịa igwe okwu ka ị dekọọ ozi olu",
     cancelRecording: "Kagbuo ndekọ",
     sendRecording: "Ziga ozi olu",

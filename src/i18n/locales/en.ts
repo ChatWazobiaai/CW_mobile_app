@@ -258,6 +258,7 @@ export const en = {
     noWordsHeard: "No words heard in this voice note",
     transcriptionFailed: 'Could not transcribe this voice note.',
     recording: 'Recording',
+    lockRecording: "Lock recording, no need to hold",
     recordHint: 'Tap the microphone to record a voice note',
     cancelRecording: 'Cancel recording',
     sendRecording: 'Send voice note',

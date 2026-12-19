@@ -1148,6 +1148,9 @@ export default function ChatScreen() {
               bounds={area}
               // Hold the button to record a voice note; letting go sends it.
               onHoldStart={editing ? undefined : () => void startRecording()}
+              // Locked: recording carries on, and the bar at the bottom sends or cancels it.
+              onHoldLock={() => undefined}
+              lockLabel={t("chat.lockRecording")}
               onHoldEnd={(cancelled) => {
                 if (cancelled) void recorder.cancel();
                 else void sendRecording();

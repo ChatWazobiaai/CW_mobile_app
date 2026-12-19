@@ -260,6 +260,7 @@ export const ha: Translations = {
     noWordsHeard: "Ba a ji wata kalma a wannan saƙon murya ba",
     transcriptionFailed: "Ba a iya rubuta wannan saƙon murya ba.",
     recording: "Ana nadi",
+    lockRecording: "Kulle rikodi, ba sai ka riƙe ba",
     recordHint: "Taɓa makirufo don nadar saƙon murya",
     cancelRecording: "Soke nadi",
     sendRecording: "Aika saƙon murya",

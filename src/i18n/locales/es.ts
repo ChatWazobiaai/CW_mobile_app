@@ -260,6 +260,7 @@ export const es: Translations = {
     noWordsHeard: "No se oyen palabras en esta nota de voz",
     transcriptionFailed: 'No se ha podido transcribir esta nota de voz.',
     recording: 'Grabando',
+    lockRecording: "Bloquear la grabación, sin mantener pulsado",
     recordHint: 'Toca el micrófono para grabar una nota de voz',
     cancelRecording: 'Cancelar grabación',
     sendRecording: 'Enviar nota de voz',

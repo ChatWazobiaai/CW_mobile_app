@@ -260,6 +260,7 @@ export const de: Translations = {
     noWordsHeard: "In dieser Sprachnachricht sind keine Worte zu hören",
     transcriptionFailed: 'Diese Sprachnachricht konnte nicht transkribiert werden.',
     recording: 'Aufnahme',
+    lockRecording: "Aufnahme sperren, ohne zu halten",
     recordHint: 'Tippe auf das Mikrofon, um eine Sprachnachricht aufzunehmen',
     cancelRecording: 'Aufnahme abbrechen',
     sendRecording: 'Sprachnachricht senden',

@@ -1,4 +1,4 @@
-import { Camera, Mic, Phone, Video, Volume2, type LucideIcon } from 'lucide-react-native';
+import { Camera, ChevronUp, Lock, Mic, Phone, Video, Volume2, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -31,7 +31,14 @@ interface FloatingMenuProps<A extends string = FloatingAction> {
   onHoldStart?: () => void;
   /** The hold ended: released normally, or cancelled when the system took the touch away. */
   onHoldEnd?: (cancelled: boolean) => void;
+  /** Slide up (or tap the lock) while holding: the hold continues hands-free. */
+  onHoldLock?: () => void;
+  /** Label on the lock shown above the button while holding. */
+  lockLabel?: string;
 }
+
+/** How far up the finger slides, while holding, to lock the recording. */
+const LOCK_DISTANCE = 56;
 
 /** How long a press must last before it counts as a hold rather than a tap. */
 const HOLD_MS = 280;
@@ -216,7 +223,7 @@ function Fan({
  * Round floating button (chat and calls screens). Drag it anywhere inside `bounds`; a tap (a touch
  * that does not travel) fans out its actions in an arc that opens towards free space.
  */
-export function FloatingMenu<A extends string = FloatingAction>({ size, labels, onAction, bounds, items: given, icon = Mic, keepOpen, onHoldStart, onHoldEnd }: FloatingMenuProps<A>) {
+export function FloatingMenu<A extends string = FloatingAction>({ size, labels, onAction, bounds, items: given, icon = Mic, keepOpen, onHoldStart, onHoldEnd, onHoldLock, lockLabel }: FloatingMenuProps<A>) {
   const items = (given ?? CHAT_ITEMS) as FloatingItem[];
   const diameter = floatingMenuDiameter(size);
   const [open, setOpen] = useState(false);
@@ -227,21 +234,39 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
   const position = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const progress = useRef(items.map(() => new Animated.Value(bounds ? 0 : 1))).current;
 
-  const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; active: boolean }>({ timer: null, active: false });
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; active: boolean; locked: boolean }>({ timer: null, active: false, locked: false });
   const holdScale = useRef(new Animated.Value(1)).current;
-  const holdHandlers = useRef({ onHoldStart, onHoldEnd });
-  holdHandlers.current = { onHoldStart, onHoldEnd };
+  const holdHandlers = useRef({ onHoldStart, onHoldEnd, onHoldLock });
+  holdHandlers.current = { onHoldStart, onHoldEnd, onHoldLock };
+  /** Drawn while the button is held, so the lock can appear above it. */
+  const [holding, setHolding] = useState(false);
+  const [nearLock, setNearLock] = useState(false);
   const endHold = (cancelled: boolean): boolean => {
     if (hold.current.timer) clearTimeout(hold.current.timer);
     hold.current.timer = null;
     if (!hold.current.active) return false;
     hold.current.active = false;
+    setHolding(false);
+    setNearLock(false);
     Animated.spring(holdScale, { toValue: 1, useNativeDriver: true, bounciness: 6 }).start();
     holdHandlers.current.onHoldEnd?.(cancelled);
     return true;
   };
   const endHoldRef = useRef(endHold);
   endHoldRef.current = endHold;
+  /** Keeps recording without the finger: the hold ends quietly and the owner takes over. */
+  const lockHold = () => {
+    if (!hold.current.active) return;
+    hold.current.active = false;
+    // The finger is still down; its release must not count as a tap or a drag.
+    hold.current.locked = true;
+    setHolding(false);
+    setNearLock(false);
+    Animated.spring(holdScale, { toValue: 1, useNativeDriver: true, bounciness: 6 }).start();
+    holdHandlers.current.onHoldLock?.();
+  };
+  const lockHoldRef = useRef(lockHold);
+  lockHoldRef.current = lockHold;
   useEffect(() => () => void endHoldRef.current(true), []);
 
   const latest = useRef({ offset, width: 0, height: 0, diameter });
@@ -311,13 +336,20 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
             hold.current.timer = null;
             hold.current.active = true;
             setOpen(false);
+            setHolding(true);
             Animated.spring(holdScale, { toValue: 1.18, useNativeDriver: true, bounciness: 8 }).start();
             holdHandlers.current.onHoldStart?.();
           }, HOLD_MS);
         },
         onPanResponderMove: (_, gesture) => {
-          // Holding to record: the button stays put under the finger.
-          if (hold.current.active) return;
+          // Holding to record: the button stays put; sliding up onto the lock keeps it going.
+          if (hold.current.locked) return;
+          if (hold.current.active) {
+            if (!holdHandlers.current.onHoldLock) return;
+            if (gesture.dy <= -LOCK_DISTANCE) lockHoldRef.current();
+            else setNearLock(gesture.dy <= -LOCK_DISTANCE / 2);
+            return;
+          }
           if (Math.abs(gesture.dx) <= TAP_SLOP && Math.abs(gesture.dy) <= TAP_SLOP) return;
           if (hold.current.timer) clearTimeout(hold.current.timer);
           hold.current.timer = null;
@@ -326,6 +358,10 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
           position.setValue({ x: start.x + gesture.dx, y: start.y + gesture.dy });
         },
         onPanResponderRelease: (_, gesture) => {
+          if (hold.current.locked) {
+            hold.current.locked = false;
+            return;
+          }
           if (endHoldRef.current(false)) return;
           const { offset: start, width: w, height: h, diameter: d } = latest.current;
           if (Math.abs(gesture.dx) <= TAP_SLOP && Math.abs(gesture.dy) <= TAP_SLOP) {
@@ -339,6 +375,10 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
           Animated.spring(position, { toValue: { x, y }, useNativeDriver: true, bounciness: 4 }).start();
         },
         onPanResponderTerminate: () => {
+          if (hold.current.locked) {
+            hold.current.locked = false;
+            return;
+          }
           endHoldRef.current(true);
           position.setValue(latest.current.offset);
         },
@@ -385,6 +425,22 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
           <Fan items={items} layout={layout} direction={spot.direction} progress={progress} labels={labels} onChoose={choose} />
         </View>
       ) : null}
+      {holding && onHoldLock ? (
+        <Animated.View
+          pointerEvents="box-none"
+          style={[styles.lockLayer, { bottom: MARGIN + diameter + 14, transform: position.getTranslateTransform() }]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={lockLabel}
+            onPress={() => lockHoldRef.current()}
+            style={[styles.lock, { width: diameter }, nearLock ? styles.lockNear : null]}
+          >
+            <ChevronUp size={18} color={nearLock ? colors.black : colors.white} />
+            <Lock size={20} color={nearLock ? colors.black : colors.white} />
+          </Pressable>
+        </Animated.View>
+      ) : null}
       <Animated.View
         {...responder.panHandlers}
         accessible
@@ -415,6 +471,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
   fanLayer: { position: 'absolute' },
+  lockLayer: { position: 'absolute', right: MARGIN },
+  lock: {
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 12,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.surfaceRaised,
+  },
+  lockNear: { backgroundColor: colors.pureWhite, borderColor: colors.pureWhite },
   petalLayer: { position: 'absolute', left: 0, top: 0 },
   petalButton: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   petalPressed: { backgroundColor: colors.chatField },
