@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Animated,
@@ -24,8 +24,7 @@ import {
 } from "@/components/home/motion";
 import { Avatar, BoldText, Glass, RegularText, Screen } from "@/components/ui";
 import { useAppSelector } from "@/store/hooks";
-import { isMissedCall } from "@/store/slices/callsSlice";
-import { useStudioJobs } from "@/providers/StudioJobsProvider";
+import { useHomeCounts } from "@/hooks/useHomeCounts";
 import { colors, radius } from "@/theme";
 
 /** Accent for the ring, glows, comets, sparks and highlights. Was green; change here to retint. */
@@ -280,16 +279,8 @@ export default function HomeScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const user = useAppSelector((state) => state.user.user);
-  // Badges on the wheel: unread messages across all chats, and missed calls not yet seen.
-  const unread = useAppSelector((state) =>
-    state.conversations.items.reduce((sum, chat) => sum + (chat.unreadCount || 0), 0),
-  );
-  const missed = useAppSelector((state) => {
-    const seen = state.calls.seenAt;
-    return state.calls.items.filter((call) => isMissedCall(call) && (!seen || call.startedAt > seen)).length;
-  });
-  const { unseen: studioUnseen } = useStudioJobs();
-  const badges = useMemo(() => ({ chat: unread, calls: missed, studio: studioUnseen }), [unread, missed, studioUnseen]);
+  // Badges on the wheel: unread messages, missed calls not yet seen, finished creations.
+  const badges = useHomeCounts();
   const [page, setPage] = useState(0);
   const reduce = useReduceMotion();
   const welcomePress = usePressScale(0.95);

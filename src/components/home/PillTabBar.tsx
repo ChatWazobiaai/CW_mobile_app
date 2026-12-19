@@ -6,6 +6,7 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass, SemiBoldText } from '@/components/ui';
+import { useHomeCounts } from '@/hooks/useHomeCounts';
 import { colors, radius } from '@/theme';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
@@ -16,6 +17,8 @@ const auntySabi = require('../../../assets/images/ai.png');
 export function PillTabBar({ state, navigateToTab }: TabBarProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  // Everything waiting on the home wheel, so it shows from the other tabs too.
+  const { total } = useHomeCounts();
 
   const labels: Record<string, string> = {
     index: t('tabs.home'),
@@ -37,7 +40,7 @@ export function PillTabBar({ state, navigateToTab }: TabBarProps) {
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={labels[route.name] ?? route.name}
+              accessibilityLabel={route.name === 'index' && total > 0 ? t('home.newCount', { name: labels.index, count: total }) : (labels[route.name] ?? route.name)}
               onPress={onPress}
               style={[styles.item, focused ? styles.itemActive : null]}
             >
@@ -46,7 +49,16 @@ export function PillTabBar({ state, navigateToTab }: TabBarProps) {
               ) : route.name === 'settings' ? (
                 <Settings size={20} color={tint} />
               ) : (
-                <House size={20} color={tint} />
+                <View>
+                  <House size={20} color={tint} />
+                  {total > 0 && !focused ? (
+                    <View pointerEvents="none" style={styles.badge}>
+                      <SemiBoldText fontSize={10} color={colors.pureWhite}>
+                        {total > 99 ? '99+' : String(total)}
+                      </SemiBoldText>
+                    </View>
+                  ) : null}
+                </View>
               )}
               {focused || route.name === 'assistant' ? (
                 <SemiBoldText fontSize={14} color={tint} numberOfLines={1}>
@@ -82,4 +94,16 @@ const styles = StyleSheet.create({
   },
   itemActive: { backgroundColor: colors.primary },
   avatar: { width: 28, height: 28, borderRadius: 14 },
+  badge: {
+    position: 'absolute',
+    top: -8,
+    right: -12,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E5383B',
+  },
 });

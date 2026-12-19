@@ -996,7 +996,7 @@ export function HomeWheel({ width, onOpen, onChange, badges }: HomeWheelProps) {
                         },
                       ]}
                     >
-                      <MediumText fontSize={12} color={colors.black} center>
+                      <MediumText fontSize={12} color={colors.pureWhite} center>
                         {badges[feature]! > 99 ? "99+" : String(badges[feature])}
                       </MediumText>
                     </View>
@@ -1043,7 +1043,8 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.white,
+    // Counts stand out in red, like other alerts in the app.
+    backgroundColor: "#E5383B",
     borderWidth: 2,
     borderColor: colors.black,
   },
