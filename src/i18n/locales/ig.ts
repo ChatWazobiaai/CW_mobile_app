@@ -303,6 +303,7 @@ export const ig: Translations = {
     newCall: "Oku ọhụrụ",
     empty: "Enweghị oku ka",
     emptyMissed: "Enweghị oku ị tụfuru",
+    emptyVideo: "Enweghị oku vidiyo",
     selectContact: "Họrọ kọntaktị",
     calling: "Na-akpọ…",
     ringing: "Ọ na-akụ…",

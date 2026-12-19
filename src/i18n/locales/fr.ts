@@ -304,6 +304,7 @@ export const fr: Translations = {
     newCall: 'Nouvel appel',
     empty: 'Aucun appel pour le moment',
     emptyMissed: 'Aucun appel manqué',
+    emptyVideo: 'Aucun appel vidéo',
     selectContact: 'Choisissez un contact',
     calling: 'Appel en cours…',
     ringing: 'Ça sonne…',

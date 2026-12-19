@@ -303,6 +303,7 @@ export const ha: Translations = {
     newCall: "Sabon kira",
     empty: "Babu kira tukuna",
     emptyMissed: "Babu kiran da ka rasa",
+    emptyVideo: "Babu kiran bidiyo",
     selectContact: "Zaɓi lamba",
     calling: "Ana kira…",
     ringing: "Yana ƙara…",

@@ -303,6 +303,7 @@ export const pcm: Translations = {
     newCall: "New call",
     empty: "No call yet",
     emptyMissed: "No missed call",
+    emptyVideo: "No video call",
     selectContact: "Pick contact",
     calling: "E dey call…",
     ringing: "E dey ring…",

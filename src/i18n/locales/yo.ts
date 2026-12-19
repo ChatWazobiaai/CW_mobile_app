@@ -303,6 +303,7 @@ export const yo: Translations = {
     newCall: "Ìpè tuntun",
     empty: "Kò sí ìpè síbẹ̀",
     emptyMissed: "Kò sí ìpè tí o kò gbà",
+    emptyVideo: "Kò sí ìpè fídíò",
     selectContact: "Yan olùbásọ̀rọ̀",
     calling: "Ń pè…",
     ringing: "Ó ń dún…",

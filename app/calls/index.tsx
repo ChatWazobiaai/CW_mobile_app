@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { CalendarClock, Phone, PhoneIncoming, PhoneMissed, PhoneOutgoing, Video, X } from 'lucide-react-native';
+import { CalendarClock, Phone, Plus, PhoneIncoming, PhoneMissed, PhoneOutgoing, Video, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View, Platform } from 'react-native';
@@ -27,8 +27,11 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { callsSeenAt, fetchCalls, isMissedCall } from '@/store/slices/callsSlice';
 import { saveCallsSeen } from '@/services/snapshot';
 import { colors, radius } from '@/theme';
-import type { CallRecord, ScheduledCall } from '@/types/shared';
+import type { CallRecord, CallType, ScheduledCall } from '@/types/shared';
 import { formatDuration, formatListTime, formatScheduleTime } from '@/utils/time';
+
+/** Missed calls stand out in red, like the end-call button. */
+const MISSED_RED = '#E5383B';
 
 type Filter = 'all' | 'missed';
 
@@ -44,6 +47,8 @@ export default function CallsScreen() {
   const toast = useToast();
   const { items, loading } = useAppSelector((state) => state.calls);
   const [filter, setFilter] = useState<Filter>('all');
+  // The Voice call / Video call toggle picks which kind of call log is listed.
+  const [kind, setKind] = useState<CallType>('audio');
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState('');
   const refresh = async () => {
@@ -69,12 +74,13 @@ export default function CallsScreen() {
   );
 
   const data = useMemo(() => {
-    const base = filter === 'missed' ? items.filter(isMissed) : items;
+    const ofKind = items.filter((call) => call.type === kind);
+    const base = filter === 'missed' ? ofKind.filter(isMissed) : ofKind;
     const fold = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase();
     const needle = fold(query.trim());
     if (!needle) return base;
     return base.filter((call) => fold(`${call.peer.name} ${call.peer.phoneNumber}`).includes(needle));
-  }, [filter, items, query]);
+  }, [filter, items, kind, query]);
 
   const describe = (call: CallRecord): string => {
     if (isMissed(call)) return t('calls.missedCall');
@@ -146,12 +152,12 @@ export default function CallsScreen() {
       <View style={styles.row}>
         <Avatar uri={item.peer.profilePictureUrl} name={item.peer.name} size={50} online={item.peer.online} />
         <View style={styles.text}>
-          <BoldText fontSize={16} color={missed ? colors.white : colors.white} numberOfLines={1}>
+          <BoldText fontSize={16} color={missed ? MISSED_RED : colors.white} numberOfLines={1}>
             {item.peer.name}
           </BoldText>
           <View style={styles.meta}>
-            <Direction size={13} color={missed ? colors.white : colors.gray} />
-            <RegularText fontSize={13} color={colors.gray} numberOfLines={1} style={styles.metaText}>
+            <Direction size={13} color={missed ? MISSED_RED : colors.gray} />
+            <RegularText fontSize={13} color={missed ? MISSED_RED : colors.gray} numberOfLines={1} style={styles.metaText}>
               {describe(item)} · {formatListTime(item.startedAt)}
             </RegularText>
           </View>
@@ -169,7 +175,18 @@ export default function CallsScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title={t('calls.title')} />
+      <ScreenHeader
+        title={t('calls.title')}
+        right={
+          <IconButton
+            label={t('calls.newCall')}
+            onPress={() => router.push({ pathname: '/calls/new', params: { type: kind } })}
+            backgroundColor={colors.primaryFaded}
+          >
+            <Plus size={20} color={colors.primary} />
+          </IconButton>
+        }
+      />
       <ConnectionBanner />
       <RegularText fontSize={14} color={colors.gray} style={styles.description}>
         {t('calls.description')}
@@ -178,18 +195,18 @@ export default function CallsScreen() {
       <View style={styles.actions}>
         <Button
           compact
-          variant="primary"
+          variant={kind === 'audio' ? 'primary' : 'outline'}
           title={t('calls.newVoice')}
-          icon={<Phone size={18} color={colors.black} />}
-          onPress={() => router.push({ pathname: '/calls/new', params: { type: 'audio' } })}
+          icon={<Phone size={18} color={kind === 'audio' ? colors.black : colors.white} />}
+          onPress={() => setKind('audio')}
           style={styles.action}
         />
         <Button
           compact
-          variant="outline"
+          variant={kind === 'video' ? 'primary' : 'outline'}
           title={t('calls.newVideo')}
-          icon={<Video size={18} color={colors.white} />}
-          onPress={() => router.push({ pathname: '/calls/new', params: { type: 'video' } })}
+          icon={<Video size={18} color={kind === 'video' ? colors.black : colors.white} />}
+          onPress={() => setKind('video')}
           style={styles.action}
         />
       </View>
@@ -249,7 +266,7 @@ export default function CallsScreen() {
           ) : (
             <EmptyState
               icon={<Phone size={30} color={colors.primary} />}
-              title={t(filter === 'missed' ? 'calls.emptyMissed' : 'calls.empty')}
+              title={t(filter === 'missed' ? 'calls.emptyMissed' : kind === 'video' ? 'calls.emptyVideo' : 'calls.empty')}
             />
           )
         }

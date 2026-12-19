@@ -301,6 +301,7 @@ export const en = {
     newCall: 'New call',
     empty: 'No calls yet',
     emptyMissed: 'No missed calls',
+    emptyVideo: 'No video calls',
     selectContact: 'Select a contact',
     calling: 'Calling…',
     ringing: 'Ringing…',
