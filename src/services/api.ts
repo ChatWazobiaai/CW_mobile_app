@@ -177,6 +177,12 @@ export const api = {
   /** My hidden chats; the secret phrase is needed when one is set. */
   hiddenChats: (phrase?: string) =>
     request<{ conversations: Conversation[] }>({ method: 'POST', url: '/api/messages/chats/hidden', data: phrase ? { phrase } : {} }).then((data) => data.conversations),
+  /** From the chat search: my hidden chats if this text is my phrase, else none. Never counts as a wrong try. */
+  probeHiddenChats: (phrase: string) =>
+    request<{ conversations: Conversation[] }>({ method: 'POST', url: '/api/messages/chats/hidden', data: { phrase, probe: true } }).then((data) => data.conversations),
+  /** Forgot the phrase: removes it and clears every hidden chat for me. */
+  resetHiddenPhrase: () =>
+    request<{ user: User }>({ method: 'POST', url: '/api/messages/hidden-phrase/reset' }).then((data) => data.user),
   unhideChat: (messagesArrayID: string) =>
     request<{ user: User }>({ method: 'DELETE', url: `/api/messages/chats/${messagesArrayID}/hide` }).then((data) => data.user),
   /** Sets, changes or (null) removes the secret phrase; changing or removing needs the current one. */

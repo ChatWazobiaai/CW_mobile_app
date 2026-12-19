@@ -1,4 +1,4 @@
-import { AudioLines, Check, Eye, EyeClosed, EyeOff, Gamepad2, Play, ChevronDown, CircleAlert, CircleDashed, CornerUpLeft, Languages, Coins, IdCard, Forward, Ban, Pencil, MessageSquareText, UserPlus } from 'lucide-react-native';
+import { AudioLines, Check, Eye, EyeClosed, EyeOff, Gamepad2, Play, ChevronDown, CircleAlert, CircleDashed, CornerUpLeft, Languages, Coins, IdCard, Forward, Ban, Pencil, MessageSquareText, UserPlus, Contact } from 'lucide-react-native';
 import { memo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -284,6 +284,13 @@ function MessageBubbleBase({
 
         {message.contactCard ? (
           <View style={[styles.profileCard, { backgroundColor: mine ? '#FFFFFF1F' : '#0000000D' }]}>
+            {/* Says what this is: someone's contact being passed on, not the sender's own card. */}
+            <View style={styles.contactLabel}>
+              <Contact size={13} color={textColor} />
+              <MediumText fontSize={12} color={textColor} style={styles.dim}>
+                {t('chat.sharedContact')}
+              </MediumText>
+            </View>
             <View style={styles.profileTop}>
               <Avatar uri={message.contactCard.profilePictureUrl} name={message.contactCard.name} size={44} />
               <View style={styles.profileText}>
@@ -567,6 +574,7 @@ function namesLine(names: string[], more: string): string {
 }
 
 const styles = StyleSheet.create({
+  contactLabel: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingTop: 10 },
   coinText: { flexShrink: 1 },
   coins: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4, paddingRight: 8 },
   coinIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

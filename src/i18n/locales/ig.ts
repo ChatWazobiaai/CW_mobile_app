@@ -2,6 +2,8 @@ import type { Translations } from './en';
 
 export const ig: Translations = {
   common: {
+    showText: "Gosi",
+    hideText: "Zoo",
     done: "Emechara",
     retry: "Nwaa ọzọ",
     send: "Ziga",
@@ -188,6 +190,13 @@ export const ig: Translations = {
     accountDeleted: "Ehichapụla akaụntụ gị.",
   },
   hidden: {
+    forgot: "Ichefuru okwu gị?",
+    resetTitle: "Tọgharịa okwu nzuzo gị?",
+    resetMessage: "Nke a ga-ewepụ okwu gị ma hichapụ mkparịta ụka ọ bụla ezoro ezo n'akụkụ gị. Enweghị ike iweghachi ozi ndị ahụ. Onye nke ọzọ ka nwere nke ya.",
+    resetConfirm: "Tọgharịa ma hichapụ",
+    resetDone: "E tọgharịala okwu. E hichapụla mkparịta ụka gị ezoro ezo.",
+    tipSearch: "Ụzọ ngwa ngwa: pịnye okwu gị n'ọchụchọ peeji mkparịta ụka gị, mkparịta ụka ezoro ezo ga-apụta.",
+    tipForgot: "Ichefuru ya? I nwere ike ịtọgharịa ya, mana ọ ga-ehichapụ mkparịta ụka niile ezoro ezo n'akụkụ gị.",
     title: "Mkparịta ụka ezoro ezo",
     hint: "Mkparịta ụka ị zoro na-anọ ebe a, ya na ozi ọhụrụ. Dọkpụrụ gaa n'aka nri iji weghachi otu na ndepụta gị.",
     hintLocked: "E ji okwu nzuzo gị kpọchie ha. Dọkpụrụ gaa n'aka nri iji weghachi mkparịta ụka.",
@@ -263,6 +272,7 @@ export const ig: Translations = {
     unread: "{{count}} a gụbeghị",
   },
   chat: {
+    sharedContact: "Kọntaktị e kesara",
     videoNeedsUpdate: "Melite ngwa iji kpọọ vidiyo.",
     viewOnce: "Lee otu ugboro",
     viewOnceHint: "Ha nwere ike imeghe ya otu ugboro, mgbe ahụ ọ ga-apụ. A gaghị echekwa ya na ekwentị ha.",
@@ -306,7 +316,7 @@ export const ig: Translations = {
     forwardTo: "Zigaa na…",
     accountDeleted: "E hichapụla akaụntụ",
     accountDeletedNote: "{{name}} hichapụrụ akaụntụ ya. Ị ka nwere ike ịgụ mkparịta ụka a, mana ị nweghị ike iziga ozi ma ọ bụ kpọọ oku.",
-    shareContact: "Kọntaktị",
+    shareContact: "Kesaa kọntaktị",
     contactPreview: "Kọntaktị: {{name}}",
     youDeleted: "Ị hichapụrụ ozi a",
     wasDeleted: "E hichapụrụ ozi a",

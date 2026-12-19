@@ -7,6 +7,7 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SwipeRow } from '@/components/chat/SwipeRow';
 import { Avatar, BoldText, Button, EmptyState, IconButton, MediumText, RegularText, Screen, ScreenHeader, Sheet, TextField } from '@/components/ui';
 import { useRouter } from '@/hooks/useRouter';
+import { useDialog } from '@/providers/DialogProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { api, toApiError } from '@/services/api';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
@@ -22,6 +23,7 @@ export default function HiddenChatsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
+  const dialog = useDialog();
   const dispatch = useAppDispatch();
   const hasPhrase = useAppSelector((state) => state.user.user?.hasHiddenPhrase ?? false);
   const [items, setItems] = useState<Conversation[] | null>(null);
@@ -74,6 +76,24 @@ export default function HiddenChatsScreen() {
       .catch((caught: unknown) => toast.showError(toApiError(caught).code));
   };
 
+  // Forgot it: the phrase goes, and so does every hidden chat on my side, so nothing hidden is exposed.
+  const confirmReset = () =>
+    dialog.confirm({
+      title: t('hidden.resetTitle'),
+      message: t('hidden.resetMessage'),
+      confirmLabel: t('hidden.resetConfirm'),
+      onConfirm: () =>
+        void api
+          .resetHiddenPhrase()
+          .then((user) => {
+            dispatch(setUser(user));
+            void dispatch(fetchConversations());
+            toast.show(t('hidden.resetDone'), 'success');
+            router.back();
+          })
+          .catch((caught: unknown) => toast.showError(toApiError(caught).code)),
+    });
+
   const savePhrase = (remove: boolean) => {
     setBusy(true);
     void api
@@ -120,6 +140,11 @@ export default function HiddenChatsScreen() {
             returnKeyType="go"
           />
           <Button title={t('hidden.open')} loading={busy} disabled={phrase.trim().length === 0} onPress={() => void load(phrase)} />
+          <Pressable accessibilityRole="button" onPress={confirmReset} style={styles.remove}>
+            <MediumText fontSize={14} color={colors.gray}>
+              {t('hidden.forgot')}
+            </MediumText>
+          </Pressable>
         </View>
       ) : (
         <FlatList
@@ -170,6 +195,11 @@ export default function HiddenChatsScreen() {
         <RegularText fontSize={13} color={colors.gray}>
           {t('hidden.phraseHint')}
         </RegularText>
+        {[t('hidden.tipSearch'), t('hidden.tipForgot')].map((tip) => (
+          <RegularText key={tip} fontSize={13} color={colors.gray}>
+            {`\u2022 ${tip}`}
+          </RegularText>
+        ))}
         {hasPhrase ? (
           <TextField label={t('hidden.currentPhrase')} value={current} onChangeText={setCurrent} secureTextEntry autoCapitalize="none" autoCorrect={false} />
         ) : null}

@@ -2,6 +2,8 @@ import type { Translations } from './en';
 
 export const de: Translations = {
   common: {
+    showText: 'Anzeigen',
+    hideText: 'Ausblenden',
     done: "Fertig",
     retry: "Erneut versuchen",
     send: 'Senden',
@@ -188,6 +190,13 @@ export const de: Translations = {
     accountDeleted: "Dein Konto wurde gelöscht.",
   },
   hidden: {
+    forgot: 'Satz vergessen?',
+    resetTitle: 'Geheimen Satz zurücksetzen?',
+    resetMessage: 'Dein Satz wird entfernt und jeder versteckte Chat wird auf deiner Seite gelöscht. Diese Nachrichten lassen sich nicht zurückholen. Die andere Person behält ihre Kopie.',
+    resetConfirm: 'Zurücksetzen und löschen',
+    resetDone: 'Satz zurückgesetzt. Deine versteckten Chats wurden gelöscht.',
+    tipSearch: 'Schneller Weg: Gib deinen Satz in die Suche deiner Chats ein, dann erscheinen deine versteckten Chats.',
+    tipForgot: 'Vergessen? Du kannst ihn zurücksetzen, aber dann werden alle versteckten Chats auf deiner Seite gelöscht.',
     title: 'Versteckte Chats',
     hint: 'Versteckte Chats bleiben hier, auch mit neuen Nachrichten. Wische nach rechts, um einen zurück in die Liste zu holen.',
     hintLocked: 'Mit deinem geheimen Satz gesperrt. Wische nach rechts, um einen Chat zurückzuholen.',
@@ -263,6 +272,7 @@ export const de: Translations = {
     unread: '{{count}} ungelesen',
   },
   chat: {
+    sharedContact: 'Geteilter Kontakt',
     videoNeedsUpdate: "Aktualisiere die App, um Videos abzuspielen.",
     viewOnce: "Einmal ansehen",
     viewOnceHint: "Die Person kann es einmal öffnen, danach ist es weg. Es wird nicht auf ihrem Handy gespeichert.",
@@ -306,7 +316,7 @@ export const de: Translations = {
     forwardTo: 'Weiterleiten an…',
     accountDeleted: 'Konto gelöscht',
     accountDeletedNote: '{{name}} hat das Konto gelöscht. Du kannst diesen Chat noch lesen, aber keine Nachrichten senden oder anrufen.',
-    shareContact: 'Kontakt',
+    shareContact: 'Kontakt teilen',
     contactPreview: 'Kontakt: {{name}}',
     youDeleted: 'Du hast diese Nachricht gelöscht',
     wasDeleted: 'Diese Nachricht wurde gelöscht',

@@ -49,8 +49,8 @@ export default function DanfoRunScreen() {
   const [orb, setOrb] = useState<WordItem | null>(null);
   const [best, setBest] = useState(0);
   const [newBest, setNewBest] = useState(false);
-  const orbAnim = useRef(new Animated.Value(0)).current;
-  const flash = useRef(new Animated.Value(0)).current;
+  const orbAnim = useState(() => new Animated.Value(0))[0];
+  const flash = useState(() => new Animated.Value(0))[0];
   const wordsRef = useRef<WordItem[]>([]);
 
   const setPhaseBoth = useCallback((next: Phase) => {
@@ -111,6 +111,11 @@ export default function DanfoRunScreen() {
     if (phase !== 'running') return undefined;
     let frame = 0;
     let last = Date.now();
+    // Redraws follow the phone: every frame while it keeps up, at most 30 a second once frames run
+    // long, so a busy phone stays smooth instead of stuttering. The game itself steps every frame.
+    let averageGap = 16;
+    let lastDrawn = 0;
+    let struggling = false;
     let bankCache: Record<string, unknown> = {};
     let builderLanguage: string | null = null;
     void loadProgress().then((progress) => {
@@ -120,6 +125,7 @@ export default function DanfoRunScreen() {
     const tick = () => {
       const now = Date.now();
       const dt = Math.min(0.05, (now - last) / 1000);
+      averageGap = averageGap * 0.9 + (now - last) * 0.1;
       last = now;
       const { events } = step(game.current, dt);
       for (const event of events) {
@@ -136,7 +142,13 @@ export default function DanfoRunScreen() {
         milestone.current += 1;
         toast.info(t('danfo.milestone', { score: next.toLocaleString() }));
       }
-      setFrame((n) => n + 1);
+      // Once it falls behind it stays at 30 for this run, rather than flipping back and forth.
+      if (averageGap > 22) struggling = true;
+      const minGap = struggling ? 33 : 0;
+      if (now - lastDrawn >= minGap || game.current.over) {
+        lastDrawn = now;
+        setFrame((n) => n + 1);
+      }
       if (game.current.over) {
         finish();
         return;

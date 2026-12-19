@@ -1,5 +1,7 @@
 export const en = {
   common: {
+    showText: 'Show',
+    hideText: 'Hide',
     done: "Done",
     retry: "Try again",
     send: 'Send',
@@ -186,6 +188,13 @@ export const en = {
     accountDeleted: "Your account was deleted.",
   },
   hidden: {
+    forgot: 'Forgot your phrase?',
+    resetTitle: 'Reset your secret phrase?',
+    resetMessage: 'This removes your phrase and clears every hidden chat on your side. Their messages can\'t be brought back. The other person keeps their copy.',
+    resetConfirm: 'Reset and clear',
+    resetDone: 'Phrase reset. Your hidden chats were cleared.',
+    tipSearch: 'Quick way in: type your phrase in the search on your chats page and your hidden chats show up.',
+    tipForgot: 'Forgot it? You can reset it, but that clears every hidden chat on your side.',
     title: 'Hidden chats',
     hint: 'Chats you hid stay here, new messages and all. Swipe right to put one back in your list.',
     hintLocked: 'Locked with your secret phrase. Swipe right to put a chat back in your list.',
@@ -261,6 +270,7 @@ export const en = {
     unread: '{{count}} unread',
   },
   chat: {
+    sharedContact: 'Shared contact',
     videoNeedsUpdate: "Update the app to play videos.",
     viewOnce: "View once",
     viewOnceHint: "They can open it one time, then it's gone. It won't be saved on their phone.",
@@ -304,7 +314,7 @@ export const en = {
     forwardTo: 'Forward to…',
     accountDeleted: 'Account deleted',
     accountDeletedNote: '{{name}} deleted their account. You can still read this chat, but not send messages or call.',
-    shareContact: 'Contact',
+    shareContact: 'Share contact',
     contactPreview: 'Contact: {{name}}',
     youDeleted: 'You deleted this message',
     wasDeleted: 'This message was deleted',

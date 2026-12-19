@@ -105,8 +105,8 @@ export default function WhotTableScreen() {
   /** Known as soon as the game ends; shown a moment later so the last card can land. */
   const [outcome, setOutcome] = useState<Result | null>(null);
   const myTurns = useRef(0);
-  const pop = useRef(new Animated.Value(1)).current;
-  const bubble = useRef(new Animated.Value(0)).current;
+  const pop = useState(() => new Animated.Value(1))[0];
+  const bubble = useState(() => new Animated.Value(0))[0];
 
   const cardWidth = Math.min(72, (width - 40) / 5.2);
 

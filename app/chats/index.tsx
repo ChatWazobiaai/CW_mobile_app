@@ -3,7 +3,7 @@ import { useRouter } from '@/hooks/useRouter';
 import { Ban, Bell, BellOff, EyeOff, Flag, LockKeyhole, MessageSquarePlus, MessagesSquare, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, PinOff, Star, StarOff, Trash2, Video } from 'lucide-react-native';
 import { SwipeRow, type SwipeAction } from '@/components/chat/SwipeRow';
 import { callLogTitle, formatCallDuration } from '@/components/chat/CallLogRow';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View, Platform } from 'react-native';
 
@@ -43,6 +43,8 @@ const MAX_PINNED = 5;
 /** Height of the Hidden chats row that waits above the list. */
 const HIDDEN_ROW_HEIGHT = 56;
 
+const NO_CHATS: Conversation[] = [];
+
 export default function ChatsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -50,6 +52,31 @@ export default function ChatsScreen() {
   const userId = useAppSelector((state) => state.user.user?._id ?? null);
   const { items, loaded, typing } = useAppSelector((state) => state.conversations);
   const [query, setQuery] = useState('');
+  const [hiddenMatches, setHiddenMatches] = useState<Conversation[]>(NO_CHATS);
+  const searchHasPhrase = useAppSelector((state) => Boolean(state.user.user?.hasHiddenPhrase && state.user.user.hiddenChatCount > 0));
+  // Once typing pauses, the search text is checked against my phrase (phrases are at least 4 characters).
+  useEffect(() => {
+    const text = query.trim();
+    if (!searchHasPhrase || text.length < 4) {
+      setHiddenMatches(NO_CHATS);
+      return;
+    }
+    let current = true;
+    const timer = setTimeout(() => {
+      api
+        .probeHiddenChats(text)
+        .then((found) => {
+          if (current) setHiddenMatches(found.length ? found : NO_CHATS);
+        })
+        .catch(() => {
+          if (current) setHiddenMatches(NO_CHATS);
+        });
+    }, 250);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [query, searchHasPhrase]);
   const dialog = useDialog();
   const { isBlocked } = useBlocked();
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
@@ -74,8 +101,9 @@ export default function ChatsScreen() {
       const index = pinned.indexOf(item.messagesArrayID);
       return index === -1 ? Number.MAX_SAFE_INTEGER : index;
     };
-    return [...matching].sort((a, b) => rank(a) - rank(b));
-  }, [favourites, filter, items, pinned, query]);
+    // Typing my secret phrase in the search shows my hidden chats on top.
+    return [...hiddenMatches, ...[...matching].sort((a, b) => rank(a) - rank(b))];
+  }, [favourites, filter, hiddenMatches, items, pinned, query]);
 
   const isMuted = (id: string) => {
     const until = mutedChats[id];
@@ -184,7 +212,8 @@ export default function ChatsScreen() {
   // However short the list, it can always scroll the Hidden chats row out of sight.
   const [listHeight, setListHeight] = useState(0);
   const hiddenRow =
-    hiddenCount > 0 || hasPhrase ? (
+    // With a phrase set there is no sign of hidden chats here: they show only when the phrase is typed in the search.
+    hiddenCount > 0 && (!hasPhrase || hiddenMatches.length > 0) ? (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('hidden.title')}
@@ -339,7 +368,8 @@ export default function ChatsScreen() {
         ListHeaderComponent={hiddenRow ?? undefined}
         onLayout={(event) => setListHeight(event.nativeEvent.layout.height)}
         onContentSizeChange={() => {
-          if (!hiddenRow || tuckedAway.current || listHeight === 0) return;
+          // Tucked away only on the plain list; found through the search it stays in view.
+          if (!hiddenRow || tuckedAway.current || listHeight === 0 || query.trim()) return;
           tuckedAway.current = true;
           listRef.current?.scrollToOffset({ offset: HIDDEN_ROW_HEIGHT, animated: false });
         }}

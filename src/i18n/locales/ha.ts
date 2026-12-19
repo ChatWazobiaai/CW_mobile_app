@@ -2,6 +2,8 @@ import type { Translations } from './en';
 
 export const ha: Translations = {
   common: {
+    showText: "Nuna",
+    hideText: "Ɓoye",
     done: "An gama",
     retry: "Sake gwadawa",
     send: "Aika",
@@ -188,6 +190,13 @@ export const ha: Translations = {
     accountDeleted: "An share asusunka.",
   },
   hidden: {
+    forgot: "Ka manta kalmarka?",
+    resetTitle: "Sake saita kalmar sirrinka?",
+    resetMessage: "Wannan zai cire kalmarka kuma ya share duk hirar da aka ɓoye a ɓangarenka. Ba za a iya dawo da saƙonnin ba. Ɗayan mutumin zai riƙe nasa.",
+    resetConfirm: "Sake saita ka share",
+    resetDone: "An sake saita kalma. An share hirarrakinka da aka ɓoye.",
+    tipSearch: "Hanya mai sauri: rubuta kalmarka a cikin binciken shafin hirarrakinka, hirarrakin da aka ɓoye za su bayyana.",
+    tipForgot: "Ka manta? Za ka iya sake saita ta, amma hakan zai share duk hirar da aka ɓoye a ɓangarenka.",
     title: "Hirarrakin da aka ɓoye",
     hint: "Hirarrakin da ka ɓoye suna nan, har da sababbin saƙonni. Ja zuwa dama don mayar da ɗaya cikin jerinka.",
     hintLocked: "An kulle su da kalmar sirrinka. Ja zuwa dama don mayar da hira.",
@@ -263,6 +272,7 @@ export const ha: Translations = {
     unread: "{{count}} ba a karanta ba",
   },
   chat: {
+    sharedContact: "Lambar da aka raba",
     videoNeedsUpdate: "Sabunta manhajar don kunna bidiyo.",
     viewOnce: "Kalli sau ɗaya",
     viewOnceHint: "Za su iya buɗe shi sau ɗaya kawai, sannan ya ɓace. Ba za a ajiye shi a wayarsu ba.",
@@ -306,7 +316,7 @@ export const ha: Translations = {
     forwardTo: "Tura zuwa…",
     accountDeleted: "An goge asusu",
     accountDeletedNote: "{{name}} ya goge asusunsa. Kana iya karanta wannan hira, amma ba za ka iya aika saƙo ko kira ba.",
-    shareContact: "Lambar sadarwa",
+    shareContact: "Raba lambar sadarwa",
     contactPreview: "Lambar sadarwa: {{name}}",
     youDeleted: "Ka goge wannan saƙon",
     wasDeleted: "An goge wannan saƙon",

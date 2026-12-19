@@ -62,7 +62,7 @@ function useSowing() {
     await wait(step);
     for (const pit of move.sown) {
       if (!alive()) return;
-      pits[pit]! += 1;
+      pits[pit] = (pits[pit] ?? 0) + 1;
       setShown({ pits: [...pits], stores: [...stores], active: pit, taking: [] });
       await wait(step);
     }
@@ -216,9 +216,8 @@ function OnlineGame() {
       .refresh()
       .catch(() => null)
       .finally(() => setChecked(true));
-    // Only on opening the screen.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // Looks the match up when there isn't one yet; once it's here this does nothing.
+  }, [match]);
 
   const me: Player = match && match.seats[1]?.userId === myId ? 1 : 0;
   const opponent = match ? match.seats[me === 0 ? 1 : 0] : null;
@@ -281,9 +280,8 @@ function OnlineGame() {
       await ayoOnline.move(match.matchId, pit);
     } catch (error) {
       toast.show(toApiError(error).message, 'error');
-    } finally {
-      setSending(false);
     }
+    setSending(false);
   };
 
   const findAnother = async () => {

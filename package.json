@@ -24,7 +24,8 @@
     "submit:android": "eas submit --profile production --platform android",
     "submit:ios": "eas submit --profile production --platform ios",
     "update:preview": "APP_ENV=preview EXPO_PUBLIC_API_URL=https://chatwazobia-server.onrender.com eas update --channel preview --environment preview",
-    "update:production": "APP_ENV=production EXPO_PUBLIC_API_URL=https://chatwazobia-server.onrender.com eas update --channel production --environment production"
+    "update:production": "APP_ENV=production EXPO_PUBLIC_API_URL=https://chatwazobia-server.onrender.com eas update --channel production --environment production",
+    "test": "jest"
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",
@@ -32,6 +33,7 @@
     "@react-native-community/netinfo": "12.0.1",
     "@react-native-community/slider": "5.2.1",
     "@reduxjs/toolkit": "^2.16.0",
+    "@types/jest": "30.0.0",
     "axios": "^1.22.0",
     "expo": "^58.1.1",
     "expo-asset": "~58.0.21",
@@ -61,6 +63,8 @@
     "expo-updates": "~58.0.23",
     "expo-video": "~58.0.14",
     "i18next": "^27.2.11",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.17",
     "lucide-react-native": "^1.89.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -77,6 +81,7 @@
     "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   },
@@ -88,5 +93,20 @@
         ]
       }
     }
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "testMatch": [
+      "<rootDir>/__tests__/**/*.test.ts?(x)"
+    ],
+    "moduleNameMapper": {
+      "^@/(.*)$": "<rootDir>/src/$1"
+    },
+    "setupFiles": [
+      "<rootDir>/__tests__/setup.ts"
+    ],
+    "transformIgnorePatterns": [
+      "node_modules/(?!(?:.pnpm/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|standard-navigation))"
+    ]
   }
 }

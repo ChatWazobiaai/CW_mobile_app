@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 /** Pip positions on a 3×3 grid for each face. */
@@ -51,7 +51,7 @@ interface Dice3DProps {
  * until it settles on the rolled value. Its darker underside gives it a body.
  */
 export function Dice3D({ value, rollKey, size = 56, used = false, duration = 700 }: Dice3DProps) {
-  const spin = useRef(new Animated.Value(1)).current;
+  const spin = useState(() => new Animated.Value(1))[0];
   const [shown, setShown] = useState(value ?? 6);
 
   useEffect(() => {

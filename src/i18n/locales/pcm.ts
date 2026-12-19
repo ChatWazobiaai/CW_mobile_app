@@ -2,6 +2,8 @@ import type { Translations } from './en';
 
 export const pcm: Translations = {
   common: {
+    showText: "Show",
+    hideText: "Hide",
     done: "E don finish",
     retry: "Try again",
     send: "Send",
@@ -188,6 +190,13 @@ export const pcm: Translations = {
     accountDeleted: "Your account don delete.",
   },
   hidden: {
+    forgot: "You don forget your phrase?",
+    resetTitle: "Reset your secret phrase?",
+    resetMessage: "Dis go remove your phrase and clear all di hidden chats for your side. You no fit bring dem messages back. Di other person go still get dem own.",
+    resetConfirm: "Reset and clear",
+    resetDone: "Phrase don reset. Your hidden chats don clear.",
+    tipSearch: "Quick way: type your phrase for di search for your chats page and your hidden chats go show.",
+    tipForgot: "You forget am? You fit reset am, but e go clear all di hidden chats for your side.",
     title: "Hidden chats",
     hint: "Chats wey you hide dey here, with new messages too. Swipe go right to put one back for your list.",
     hintLocked: "Dem lock with your secret phrase. Swipe go right to put chat back for your list.",
@@ -263,6 +272,7 @@ export const pcm: Translations = {
     unread: "{{count}} never read",
   },
   chat: {
+    sharedContact: "Contact wey dem share",
     videoNeedsUpdate: "Update the app to play video.",
     viewOnce: "See am once",
     viewOnceHint: "Dem fit open am one time only, after that e don go. E no go save for dem phone.",
@@ -306,7 +316,7 @@ export const pcm: Translations = {
     forwardTo: "Forward am to…",
     accountDeleted: "Account don delete",
     accountDeletedNote: "{{name}} don delete dem account. You fit still read dis chat, but you no fit send message or call.",
-    shareContact: "Contact",
+    shareContact: "Share contact",
     contactPreview: "Contact: {{name}}",
     youDeleted: "You delete dis message",
     wasDeleted: "Dem don delete dis message",

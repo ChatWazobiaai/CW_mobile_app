@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
-import { MediumText } from '@/components/ui';
+import { MediumText } from '@/components/ui/Text';
 import { colors } from '@/theme';
 
 export interface SwipeAction {
@@ -107,7 +107,8 @@ export function SwipeRow({
 
   const renderActions = (actions: SwipeAction[], side: 'left' | 'right') => (
     <Animated.View
-      pointerEvents="box-none"
+      // The side not open lies invisibly over the other one: it must not catch its taps.
+      pointerEvents={open === side ? 'box-none' : 'none'}
       style={[styles.actions, side === 'left' ? styles.actionsLeft : styles.actionsRight, { opacity: side === 'left' ? leftShown : rightShown }]}
     >
       {actions.map((action) => {

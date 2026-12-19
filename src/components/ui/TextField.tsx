@@ -1,5 +1,7 @@
+import { Eye, EyeOff } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { colors, fontFamily, radius, inputLetterSpacing } from '@/theme';
 
@@ -12,8 +14,11 @@ interface TextFieldProps extends TextInputProps {
 }
 
 /** Outlined input with the label chip sitting on the top border. */
-export function TextField({ label, error, left, style, onFocus, onBlur, ...rest }: TextFieldProps) {
+export function TextField({ label, error, left, style, onFocus, onBlur, secureTextEntry, ...rest }: TextFieldProps) {
+  const { t } = useTranslation();
   const [focused, setFocused] = useState(false);
+  // Secret fields get an eye to show what is being typed.
+  const [revealed, setRevealed] = useState(false);
   const borderColor = error ? colors.white : focused ? colors.primary : colors.gray65;
   return (
     <View style={styles.wrap}>
@@ -29,6 +34,7 @@ export function TextField({ label, error, left, style, onFocus, onBlur, ...rest 
           placeholderTextColor={colors.gray65}
           selectionColor={colors.primary}
           {...rest}
+          secureTextEntry={Boolean(secureTextEntry) && !revealed}
           onFocus={(event) => {
             setFocused(true);
             onFocus?.(event);
@@ -39,6 +45,17 @@ export function TextField({ label, error, left, style, onFocus, onBlur, ...rest 
           }}
           style={[styles.input, style]}
         />
+        {secureTextEntry ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(revealed ? 'common.hideText' : 'common.showText')}
+            hitSlop={10}
+            onPress={() => setRevealed((value) => !value)}
+            style={styles.eye}
+          >
+            {revealed ? <EyeOff size={20} color={colors.gray} /> : <Eye size={20} color={colors.gray} />}
+          </Pressable>
+        ) : null}
       </View>
       {error ? (
         <RegularText fontSize={13} color={colors.white} style={styles.error}>
@@ -78,4 +95,5 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
   },
   error: { marginTop: 6, marginLeft: 4 },
+  eye: { paddingLeft: 10, paddingVertical: 8 },
 });

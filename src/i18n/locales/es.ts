@@ -2,6 +2,8 @@ import type { Translations } from './en';
 
 export const es: Translations = {
   common: {
+    showText: 'Mostrar',
+    hideText: 'Ocultar',
     done: "Listo",
     retry: "Reintentar",
     send: 'Enviar',
@@ -188,6 +190,13 @@ export const es: Translations = {
     accountDeleted: "Tu cuenta se ha eliminado.",
   },
   hidden: {
+    forgot: '¿Olvidaste tu frase?',
+    resetTitle: '¿Restablecer tu frase secreta?',
+    resetMessage: 'Se quitará tu frase y se borrarán todos los chats ocultos de tu lado. Esos mensajes no se podrán recuperar. La otra persona conserva su copia.',
+    resetConfirm: 'Restablecer y borrar',
+    resetDone: 'Frase restablecida. Tus chats ocultos se borraron.',
+    tipSearch: 'Atajo: escribe tu frase en la búsqueda de tus chats y aparecerán tus chats ocultos.',
+    tipForgot: '¿La olvidaste? Puedes restablecerla, pero se borrarán todos tus chats ocultos de tu lado.',
     title: 'Chats ocultos',
     hint: 'Los chats que ocultas se quedan aquí, con sus mensajes nuevos. Desliza a la derecha para devolver uno a tu lista.',
     hintLocked: 'Bloqueados con tu frase secreta. Desliza a la derecha para devolver un chat a tu lista.',
@@ -263,6 +272,7 @@ export const es: Translations = {
     unread: '{{count}} sin leer',
   },
   chat: {
+    sharedContact: 'Contacto compartido',
     videoNeedsUpdate: "Actualiza la app para reproducir vídeos.",
     viewOnce: "Ver una vez",
     viewOnceHint: "Podrá abrirlo una sola vez y luego desaparece. No se guarda en su teléfono.",
@@ -306,7 +316,7 @@ export const es: Translations = {
     forwardTo: 'Reenviar a…',
     accountDeleted: 'Cuenta eliminada',
     accountDeletedNote: '{{name}} eliminó su cuenta. Aún puedes leer este chat, pero no enviar mensajes ni llamar.',
-    shareContact: 'Contacto',
+    shareContact: 'Compartir contacto',
     contactPreview: 'Contacto: {{name}}',
     youDeleted: 'Eliminaste este mensaje',
     wasDeleted: 'Este mensaje fue eliminado',

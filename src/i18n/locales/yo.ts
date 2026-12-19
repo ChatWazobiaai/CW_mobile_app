@@ -2,6 +2,8 @@ import type { Translations } from './en';
 
 export const yo: Translations = {
   common: {
+    showText: "Fihàn",
+    hideText: "Fi pamọ́",
     done: "Ó parí",
     retry: "Gbìyànjú lẹ́ẹ̀kan sí i",
     send: "Fi ránṣẹ́",
@@ -188,6 +190,13 @@ export const yo: Translations = {
     accountDeleted: "A ti pa àkáǹtì rẹ rẹ́.",
   },
   hidden: {
+    forgot: "Ṣé o gbàgbé gbólóhùn rẹ?",
+    resetTitle: "Tún gbólóhùn àṣírí rẹ ṣe?",
+    resetMessage: "Èyí yóò yọ gbólóhùn rẹ kúrò, yóò sì pa gbogbo ìjíròrò tí a fi pamọ́ rẹ ní ẹ̀gbẹ́ rẹ. A kò lè dá àwọn ìfiránṣẹ́ náà padà. Ẹnìkejì yóò ṣì ní tirẹ̀.",
+    resetConfirm: "Tún ṣe kí o sì pa á",
+    resetDone: "A ti tún gbólóhùn ṣe. A ti pa àwọn ìjíròrò tí a fi pamọ́.",
+    tipSearch: "Ọ̀nà kíákíá: tẹ gbólóhùn rẹ sínú ìwádìí ojú-ìwé ìjíròrò rẹ, àwọn ìjíròrò tí a fi pamọ́ yóò hàn.",
+    tipForgot: "Ṣé o gbàgbé? O lè tún un ṣe, ṣùgbọ́n gbogbo ìjíròrò tí a fi pamọ́ ní ẹ̀gbẹ́ rẹ yóò parẹ́.",
     title: "Àwọn ìjíròrò tí a fi pamọ́",
     hint: "Àwọn ìjíròrò tí o fi pamọ́ wà níbí, pẹ̀lú ìfiránṣẹ́ tuntun. Fà sí ọ̀tún láti dá ọ̀kan padà sínú àkójọ rẹ.",
     hintLocked: "A ti tì wọ́n pẹ̀lú gbólóhùn àṣírí rẹ. Fà sí ọ̀tún láti dá ìjíròrò padà.",
@@ -263,6 +272,7 @@ export const yo: Translations = {
     unread: "{{count}} tí a kò tíì kà",
   },
   chat: {
+    sharedContact: "Olùbásọ̀rọ̀ tí a pín",
     videoNeedsUpdate: "Ṣe àtúnṣe áàpù láti wo fídíò.",
     viewOnce: "Wò lẹ́ẹ̀kan",
     viewOnceHint: "Wọ́n lè ṣí i lẹ́ẹ̀kan ṣoṣo, lẹ́yìn náà yóò lọ. Kò ní wà lórí fóònù wọn.",
@@ -306,7 +316,7 @@ export const yo: Translations = {
     forwardTo: "Fi ránṣẹ́ sí…",
     accountDeleted: "A ti pa àkáǹtì rẹ́",
     accountDeletedNote: "{{name}} ti pa àkáǹtì rẹ̀ rẹ́. O ṣì lè ka ìjíròrò yìí, ṣùgbọ́n o kò lè fi ìfiránṣẹ́ ránṣẹ́ tàbí pè.",
-    shareContact: "Olùbásọ̀rọ̀",
+    shareContact: "Pín olùbásọ̀rọ̀",
     contactPreview: "Olùbásọ̀rọ̀: {{name}}",
     youDeleted: "O pa ìfiránṣẹ́ yìí rẹ́",
     wasDeleted: "A ti pa ìfiránṣẹ́ yìí rẹ́",

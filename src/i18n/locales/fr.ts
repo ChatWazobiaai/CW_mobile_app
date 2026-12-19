@@ -2,6 +2,8 @@ import type { Translations } from './en';
 
 export const fr: Translations = {
   common: {
+    showText: 'Afficher',
+    hideText: 'Masquer',
     done: "Terminé",
     retry: "Réessayer",
     send: 'Envoyer',
@@ -188,6 +190,13 @@ export const fr: Translations = {
     accountDeleted: "Votre compte a été supprimé.",
   },
   hidden: {
+    forgot: 'Phrase oubliée ?',
+    resetTitle: 'Réinitialiser votre phrase secrète ?',
+    resetMessage: 'Votre phrase sera supprimée et chaque discussion masquée sera effacée de votre côté. Ces messages ne pourront pas être récupérés. L\'autre personne garde sa copie.',
+    resetConfirm: 'Réinitialiser et effacer',
+    resetDone: 'Phrase réinitialisée. Vos discussions masquées ont été effacées.',
+    tipSearch: 'Accès rapide : tapez votre phrase dans la recherche de vos discussions pour voir les discussions masquées.',
+    tipForgot: 'Oubliée ? Vous pouvez la réinitialiser, mais cela efface chaque discussion masquée de votre côté.',
     title: 'Discussions masquées',
     hint: 'Les discussions masquées restent ici, nouveaux messages compris. Glissez vers la droite pour en remettre une dans votre liste.',
     hintLocked: 'Verrouillées par votre phrase secrète. Glissez vers la droite pour remettre une discussion dans votre liste.',
@@ -263,6 +272,7 @@ export const fr: Translations = {
     unread: '{{count}} non lus',
   },
   chat: {
+    sharedContact: 'Contact partagé',
     videoNeedsUpdate: "Mettez l’app à jour pour lire les vidéos.",
     viewOnce: "Vue unique",
     viewOnceHint: "La personne peut l’ouvrir une seule fois, puis il disparaît. Il n’est pas enregistré sur son téléphone.",
@@ -306,7 +316,7 @@ export const fr: Translations = {
     forwardTo: 'Transférer à…',
     accountDeleted: 'Compte supprimé',
     accountDeletedNote: '{{name}} a supprimé son compte. Vous pouvez encore lire cette discussion, mais plus envoyer de messages ni appeler.',
-    shareContact: 'Contact',
+    shareContact: 'Partager un contact',
     contactPreview: 'Contact : {{name}}',
     youDeleted: 'Vous avez supprimé ce message',
     wasDeleted: 'Ce message a été supprimé',

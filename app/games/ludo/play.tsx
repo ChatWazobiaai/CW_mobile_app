@@ -72,7 +72,7 @@ export default function LudoPlayScreen() {
   const [showResult, setShowResult] = useState(false);
   const busy = useRef(false);
   const recorded = useRef(false);
-  const bubble = useRef(new Animated.Value(0)).current;
+  const bubble = useState(() => new Animated.Value(0))[0];
 
   // Dice preference may load after the first render; a game not yet started follows it.
   useEffect(() => {

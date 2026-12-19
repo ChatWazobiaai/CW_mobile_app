@@ -1,5 +1,5 @@
 import { Mic, Shuffle, Square, Volume2 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
@@ -107,7 +107,7 @@ export function BuildTiles({ pieces, onDone, disabled }: { pieces: string[]; onD
     return mixed;
   }, [pieces]);
   const [picked, setPicked] = useState<number[]>([]);
-  const shake = useRef(new Animated.Value(0)).current;
+  const shake = useState(() => new Animated.Value(0))[0];
 
   useEffect(() => setPicked([]), [pieces]);
 
@@ -166,7 +166,7 @@ export function BuildTiles({ pieces, onDone, disabled }: { pieces: string[]; onD
 
 /** Big round record button with a pulsing ring while recording. */
 export function MicButton({ recording, busy, levels, onPress, label }: { recording: boolean; busy: boolean; levels: number[]; onPress: () => void; label: string }) {
-  const pulse = useRef(new Animated.Value(0)).current;
+  const pulse = useState(() => new Animated.Value(0))[0];
   useEffect(() => {
     if (!recording) {
       pulse.stopAnimation();
