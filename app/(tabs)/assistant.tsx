@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Camera, Images, Languages, Paperclip, PencilLine, Plus, Trash2 } from 'lucide-react-native';
+import { Camera, ChevronDown, Images, Languages, LoaderCircle, Paperclip, PencilLine, Plus, Square, Trash2, Volume2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,7 +25,8 @@ import { useLanguageName } from '@/hooks/useLanguageName';
 import { usePickMedia, type PickedMedia } from '@/hooks/usePickMedia';
 import { useDialog } from '@/providers/DialogProvider';
 import { useToast } from '@/providers/ToastProvider';
-import { api, toApiError } from '@/services/api';
+import { api, toApiError, type SabiPersona } from '@/services/api';
+import { togglePlayback, usePlayback } from '@/services/audioPlayback';
 import { uploadFile } from '@/services/uploads';
 import { colors, radius } from '@/theme';
 import type { AssistantAttachment, AssistantMessage, AssistantThread } from '@/types/shared';
@@ -34,6 +35,50 @@ const avatar = require('../../assets/images/ai.png');
 
 const MAX_ATTACHMENTS = 4;
 const REPLY_LANGUAGE_KEY = 'auntySabi.replyLanguage';
+const PERSONA_KEY = 'auntySabi.persona';
+
+/** Plays a reply in the chosen Sabi's voice; a second tap stops it. */
+function ListenButton({ id, text, persona, label }: { id: string; text: string; persona: SabiPersona; label: string }) {
+  const toast = useToast();
+  const key = `sabi:${persona}:${id}`;
+  const playback = usePlayback(key);
+  const [preparing, setPreparing] = useState(false);
+  const playing = playback.key === key && playback.playing;
+  const listen = async () => {
+    if (preparing) return;
+    try {
+      if (playing) return void (await togglePlayback(key, ''));
+      setPreparing(true);
+      const url = await api.sabiSpeech(persona, text);
+      await togglePlayback(key, url);
+    } catch (error) {
+      toast.showError(toApiError(error).code);
+    } finally {
+      setPreparing(false);
+    }
+  };
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: playing, busy: preparing }}
+      hitSlop={8}
+      onPress={() => void listen()}
+      style={({ pressed }) => [styles.listen, pressed ? styles.pressed : null]}
+    >
+      {preparing ? (
+        <LoaderCircle size={15} color={colors.white} />
+      ) : playing ? (
+        <Square size={13} color={colors.white} fill={colors.white} />
+      ) : (
+        <Volume2 size={15} color={colors.white} />
+      )}
+      <MediumText fontSize={12} color={colors.white}>
+        {label}
+      </MediumText>
+    </Pressable>
+  );
+}
 
 /** Bubble tiles for sent attachments; local previews stand in until the server copy arrives. */
 const toTiles = (messageId: string, attachments: AssistantAttachment[]): Tile[] =>
@@ -60,6 +105,7 @@ export default function AssistantScreen() {
   const [draft, setDraft] = useState('');
   const [picked, setPicked] = useState<PickedMedia[]>([]);
   const [replyLanguage, setReplyLanguage] = useState<string | null>(null);
+  const [persona, setPersona] = useState<SabiPersona>('aunty');
   const [choosingLanguage, setChoosingLanguage] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const list = useRef<FlatList<AssistantMessage>>(null);
@@ -69,12 +115,30 @@ export default function AssistantScreen() {
 
   useEffect(() => {
     void AsyncStorage.getItem(REPLY_LANGUAGE_KEY).then((stored) => setReplyLanguage(stored || null));
+    void AsyncStorage.getItem(PERSONA_KEY).then((stored) => setPersona(stored === 'uncle' ? 'uncle' : 'aunty'));
   }, []);
 
   const chooseReplyLanguage = (code: string | null) => {
     setReplyLanguage(code);
     setChoosingLanguage(false);
     void (code ? AsyncStorage.setItem(REPLY_LANGUAGE_KEY, code) : AsyncStorage.removeItem(REPLY_LANGUAGE_KEY));
+  };
+
+  const choosePersona = (next: SabiPersona) => {
+    setPersona(next);
+    void AsyncStorage.setItem(PERSONA_KEY, next);
+  };
+
+  const openPersonaMenu = () => {
+    dialog.show({
+      title: t('assistant.chooseSabi'),
+      message: t('assistant.chooseSabiHint'),
+      actions: [
+        { label: t('assistant.title'), onPress: () => choosePersona('aunty') },
+        { label: t('assistant.uncleTitle'), onPress: () => choosePersona('uncle') },
+        { label: t('common.cancel'), style: 'cancel' },
+      ],
+    });
   };
 
   const openLanguageMenu = () => {
@@ -239,6 +303,7 @@ export default function AssistantScreen() {
         question,
         uploads.map((upload) => upload.path),
         replyLanguage,
+        persona,
       );
       upsertThread(result.thread);
       if (activeRef.current === threadId) {
@@ -276,15 +341,29 @@ export default function AssistantScreen() {
   return (
     <Screen edges={['top']}>
       <View style={styles.header}>
-        <View style={styles.identity}>
-          <Image source={avatar} style={styles.avatar} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('assistant.chooseSabi')}
+          onPress={openPersonaMenu}
+          style={({ pressed }) => [styles.identity, pressed ? styles.pressed : null]}
+        >
+          {persona === 'uncle' ? (
+            <View style={[styles.avatar, styles.uncleAvatar]}>
+              <BoldText fontSize={14} color={colors.black}>
+                US
+              </BoldText>
+            </View>
+          ) : (
+            <Image source={avatar} style={styles.avatar} />
+          )}
           <View>
-            <BoldText fontSize={18}>{t('assistant.title')}</BoldText>
+            <BoldText fontSize={18}>{persona === 'uncle' ? t('assistant.uncleTitle') : t('assistant.title')}</BoldText>
             <RegularText fontSize={12} color={colors.gray}>
               {thinking ? t('assistant.thinking') : t('assistant.subtitle')}
             </RegularText>
           </View>
-        </View>
+          <ChevronDown size={16} color={colors.gray} />
+        </Pressable>
         <View style={styles.headerActions}>
           <Pressable
             accessibilityRole="button"
@@ -363,7 +442,7 @@ export default function AssistantScreen() {
               <View style={styles.empty}>
                 <Image source={avatar} style={styles.emptyAvatar} />
                 <BoldText fontSize={20} center>
-                  {t('assistant.emptyTitle')}
+                  {t(persona === 'uncle' ? 'assistant.uncleEmptyTitle' : 'assistant.emptyTitle')}
                 </BoldText>
                 <RegularText fontSize={14} color={colors.gray} center>
                   {t('assistant.emptyBody')}
@@ -413,6 +492,9 @@ export default function AssistantScreen() {
                       </MediumText>
                     </View>
                   ) : null}
+                  {!mine && item.content && !item._id.startsWith('pending-') ? (
+                    <ListenButton id={item._id} text={item.content} persona={persona} label={t('assistant.listen')} />
+                  ) : null}
                 </View>
               );
             }}
@@ -443,7 +525,7 @@ export default function AssistantScreen() {
             onChangeText={setDraft}
             canSendEmpty={picked.length > 0}
             onSend={() => void ask(draft)}
-            placeholder={t('assistant.placeholder')}
+            placeholder={t(persona === 'uncle' ? 'assistant.unclePlaceholder' : 'assistant.placeholder')}
             sendLabel={t('common.send')}
             busy={thinking}
             left={
@@ -486,6 +568,17 @@ const styles = StyleSheet.create({
     paddingRight: 18,
   },
   avatar: { width: 40, height: 40, borderRadius: 20 },
+  uncleAvatar: { backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center' },
+  listen: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+  },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { flexGrow: 1, paddingVertical: 12, gap: 10 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 12 },

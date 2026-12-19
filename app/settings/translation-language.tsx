@@ -14,7 +14,7 @@ export default function TranslationLanguageScreen() {
   const { t } = useTranslation();
   const toast = useToast();
   const dispatch = useAppDispatch();
-  const selected = useAppSelector((state) => state.user.user?.translationLanguage ?? 'en');
+  const selected = useAppSelector((state) => state.user.user?.translationLanguage ?? 'pcm');
   const [saving, setSaving] = useState<string | null>(null);
 
   const choose = async (code: string) => {

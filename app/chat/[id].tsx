@@ -235,7 +235,7 @@ export default function ChatScreen() {
     groupCalls.groupCall !== null &&
     groupCalls.groupCall.phase !== "ended" &&
     groupCalls.groupCall.session.messagesArrayID === messagesArrayID;
-  const targetLanguage = user?.translationLanguage ?? "en";
+  const targetLanguage = user?.translationLanguage ?? "pcm";
 
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<Message | null>(null);

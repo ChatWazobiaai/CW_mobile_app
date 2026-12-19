@@ -343,10 +343,16 @@ export const de: Translations = {
     peerReadsCaptions: "{{name}} liest Untertitel von dem, was du sagst",
   },
   assistant: {
+    uncleTitle: "Uncle Sabi",
+    unclePlaceholder: "Frag Uncle Sabi alles…",
+    chooseSabi: "Wer soll antworten?",
+    chooseSabiHint: "Aunty Sabi spricht mit der Stimme einer nigerianischen Frau, Uncle Sabi mit der eines nigerianischen Mannes. Beide antworten auf Pidgin, außer du wählst eine andere Sprache.",
+    listen: "Anhören",
     title: 'Aunty Sabi',
     subtitle: 'Deine Begleiterin für Sprachen und Kulturen',
     placeholder: 'Frag Aunty Sabi, was du möchtest…',
     emptyTitle: 'Hallo, ich bin Aunty Sabi',
+    uncleEmptyTitle: 'Hallo, ich bin Uncle Sabi',
     emptyBody:
       'Bitte mich zu übersetzen, eine Redewendung zu erklären oder dir beizubringen, wie man etwas in einer anderen Sprache sagt.',
     clear: 'Unterhaltung löschen',
@@ -414,7 +420,7 @@ export const de: Translations = {
   },
   credits: {
     outTitle: "Keine Credits mehr",
-    outBody: "Übersetzungen, Untertitel, Tante Sabi und das Studio kosten Credits. Deine füllen sich um {{time}} auf, oder wechsle den Plan, um sofort weiterzumachen. Spiele, Chats und Anrufe bleiben kostenlos.",
+    outBody: "Übersetzungen, Untertitel, Aunty Sabi und das Studio kosten Credits. Deine füllen sich um {{time}} auf, oder wechsle den Plan, um sofort weiterzumachen. Spiele, Chats und Anrufe bleiben kostenlos.",
     seePlans: "Pläne ansehen",
     waitTillMidnight: "Ich warte aufs Auffüllen",
     pricingTitle: "Credits und Pläne",
@@ -439,7 +445,7 @@ export const de: Translations = {
     action: {
       translate: "Nachricht übersetzen",
       captions: "Live-Untertitel im Anruf",
-      assistant: "Tante Sabi fragen",
+      assistant: "Aunty Sabi fragen",
       studio: "Studio-Bild erstellen",
     },
     plan: {
@@ -453,11 +459,11 @@ export const de: Translations = {
       free3: "Chats in jede Sprache übersetzen",
       plus1: "600 Credits jeden Tag",
       plus2: "Anruf-Untertitel in deinem Dialekt",
-      plus3: "Längere Gespräche mit Tante Sabi",
+      plus3: "Längere Gespräche mit Aunty Sabi",
       plus4: "Mehr Studio-Bilder",
       vip1: "Unbegrenzte Credits",
       vip2: "Unbegrenzte Übersetzungen und Untertitel",
-      vip3: "Tante Sabi unbegrenzt",
+      vip3: "Aunty Sabi unbegrenzt",
       vip4: "Studio-Bilder mit Vorrang",
     },
   },

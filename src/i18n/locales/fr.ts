@@ -343,10 +343,16 @@ export const fr: Translations = {
     peerReadsCaptions: "{{name}} lit les sous-titres de ce que vous dites",
   },
   assistant: {
+    uncleTitle: "Uncle Sabi",
+    unclePlaceholder: "Demandez n'importe quoi à Uncle Sabi…",
+    chooseSabi: "Qui doit répondre ?",
+    chooseSabiHint: "Aunty Sabi parle avec une voix de femme nigériane, Uncle Sabi avec une voix d'homme nigérian. Les deux répondent en pidgin sauf si vous choisissez une autre langue.",
+    listen: "Écouter",
     title: 'Aunty Sabi',
     subtitle: 'Votre guide des langues et des cultures',
     placeholder: 'Demandez ce que vous voulez à Aunty Sabi…',
     emptyTitle: 'Bonjour, je suis Aunty Sabi',
+    uncleEmptyTitle: 'Bonjour, je suis Uncle Sabi',
     emptyBody:
       "Demandez-moi de traduire, d'expliquer une expression ou de vous apprendre à dire quelque chose dans une autre langue.",
     clear: 'Effacer la conversation',
@@ -414,7 +420,7 @@ export const fr: Translations = {
   },
   credits: {
     outTitle: "Vous n’avez plus de crédits",
-    outBody: "Les traductions, sous-titres, Tata Sabi et le Studio utilisent des crédits. Les vôtres se rechargent à {{time}}, ou passez à une offre supérieure. Les jeux, discussions et appels restent gratuits.",
+    outBody: "Les traductions, sous-titres, Aunty Sabi et le Studio utilisent des crédits. Les vôtres se rechargent à {{time}}, ou passez à une offre supérieure. Les jeux, discussions et appels restent gratuits.",
     seePlans: "Voir les offres",
     waitTillMidnight: "J’attends la recharge",
     pricingTitle: "Crédits et offres",
@@ -439,7 +445,7 @@ export const fr: Translations = {
     action: {
       translate: "Traduire un message",
       captions: "Sous-titres en direct en appel",
-      assistant: "Demander à Tata Sabi",
+      assistant: "Demander à Aunty Sabi",
       studio: "Créer une image Studio",
     },
     plan: {
@@ -453,11 +459,11 @@ export const fr: Translations = {
       free3: "Traduisez vos discussions dans toutes les langues",
       plus1: "600 crédits chaque jour",
       plus2: "Sous-titres d’appel dans votre dialecte",
-      plus3: "Plus d’échanges avec Tata Sabi",
+      plus3: "Plus d’échanges avec Aunty Sabi",
       plus4: "Plus d’images Studio",
       vip1: "Crédits illimités",
       vip2: "Traductions et sous-titres illimités",
-      vip3: "Tata Sabi illimitée",
+      vip3: "Aunty Sabi illimitée",
       vip4: "Images Studio prioritaires",
     },
   },

@@ -45,6 +45,9 @@ import { API_URL } from './config';
 import { getAccessToken, getRefreshToken, saveSession } from './tokenStorage';
 import { announceCreditsExhausted } from './creditEvents';
 
+/** Which Sabi answers on the assistant screen. */
+export type SabiPersona = 'aunty' | 'uncle';
+
 export class ApiError extends Error {
   readonly code: LocalErrorCode;
   readonly statusCode: number;
@@ -337,16 +340,19 @@ export const api = {
     request<{ threads: AssistantThread[] }>({ method: 'DELETE', url: `/api/ai/assistant/threads/${threadId}` }).then(
       (data) => data.threads,
     ),
+  /** A Sabi reply read aloud: Aunty in a Nigerian woman's voice, Uncle in a Nigerian man's. */
+  sabiSpeech: (persona: SabiPersona, text: string) =>
+    request<{ url: string }>({ method: 'POST', url: '/api/ai/assistant/speech', data: { persona, text }, timeout: 90_000 }).then((data) => data.url),
   assistantHistory: (threadId: string) =>
     request<{ messages: AssistantMessage[] }>({ method: 'GET', url: '/api/ai/assistant', params: { threadId } }).then(
       (data) => data.messages,
     ),
   /** `attachments` are upload paths; `replyLanguage` null lets Aunty Sabi follow the user's language. */
-  askAssistant: (threadId: string, message: string, attachments: string[], replyLanguage: string | null) =>
+  askAssistant: (threadId: string, message: string, attachments: string[], replyLanguage: string | null, persona: SabiPersona) =>
     request<{ messages: AssistantMessage[]; thread: AssistantThread }>({
       method: 'POST',
       url: '/api/ai/assistant',
-      data: { threadId, message, attachments, replyLanguage },
+      data: { threadId, message, attachments, replyLanguage, persona },
       // Web searches and video analysis can take a while.
       timeout: 180_000,
     }),
