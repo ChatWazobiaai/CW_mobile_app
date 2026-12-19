@@ -979,6 +979,29 @@ export default function ChatScreen() {
             ) : null}
           </View>
         </Pressable>
+        {/* With the floating button turned off, its call actions sit in the header instead. */}
+        {!showFloating ? (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("chat.voiceCall")}
+              hitSlop={6}
+              onPress={() => onFloatingAction("voiceCall")}
+              style={styles.headerButton}
+            >
+              <Phone size={19} color={colors.gray} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("chat.videoCall")}
+              hitSlop={6}
+              onPress={() => onFloatingAction("videoCall")}
+              style={styles.headerButton}
+            >
+              <Video size={20} color={colors.gray} />
+            </Pressable>
+          </>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("chat.moreOptions")}
@@ -1338,15 +1361,29 @@ export default function ChatScreen() {
               }
               left={
                 editing ? undefined : (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t("chat.sendPhoto")}
-                    hitSlop={8}
-                    onPress={choosePhoto}
-                    style={styles.attach}
-                  >
-                    <ImagePlus size={20} color={colors.gray} />
-                  </Pressable>
+                  <View style={styles.leftActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("chat.sendPhoto")}
+                      hitSlop={8}
+                      onPress={choosePhoto}
+                      style={styles.attach}
+                    >
+                      <ImagePlus size={20} color={colors.gray} />
+                    </Pressable>
+                    {/* The floating button's camera, kept reachable when that button is turned off. */}
+                    {showFloating ? null : (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t("chat.camera")}
+                        hitSlop={8}
+                        onPress={() => onFloatingAction("camera")}
+                        style={styles.attach}
+                      >
+                        <Camera size={20} color={colors.gray} />
+                      </Pressable>
+                    )}
+                  </View>
                 )
               }
             />
@@ -1804,4 +1841,5 @@ const styles = StyleSheet.create({
   },
   replyBody: { flex: 1, gap: 2 },
   attach: { height: 50, justifyContent: "center", paddingRight: 10 },
+  leftActions: { flexDirection: "row", alignItems: "center" },
 });
