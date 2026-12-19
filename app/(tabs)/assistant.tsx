@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Camera, ChevronDown, Images, Languages, LoaderCircle, Paperclip, PencilLine, Plus, Square, Trash2, Volume2 } from 'lucide-react-native';
+import { Camera, ChevronDown, Images, Languages, LoaderCircle, Paperclip, Pause, PencilLine, Plus, Trash2, Volume2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -26,57 +26,110 @@ import { usePickMedia, type PickedMedia } from '@/hooks/usePickMedia';
 import { useDialog } from '@/providers/DialogProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { api, toApiError, type SabiPersona } from '@/services/api';
-import { togglePlayback, usePlayback } from '@/services/audioPlayback';
+import { seekPlayback, togglePlayback, usePlayback } from '@/services/audioPlayback';
+import { formatDuration } from '@/utils/time';
 import { uploadFile } from '@/services/uploads';
 import { colors, radius } from '@/theme';
 import type { AssistantAttachment, AssistantMessage, AssistantThread } from '@/types/shared';
 
 const avatar = require('../../assets/images/ai.png');
+/** Uncle Sabi wears the face from the call screen. */
+const uncleAvatar = require('../../assets/images/uncle-sabi.png');
 
 const MAX_ATTACHMENTS = 4;
 const REPLY_LANGUAGE_KEY = 'auntySabi.replyLanguage';
 const PERSONA_KEY = 'auntySabi.persona';
 
-/** Plays a reply in the chosen Sabi's voice; a second tap stops it. */
+/** Plays a reply in the chosen Sabi's voice, with a bar you can tap or drag to move through it. */
 function ListenButton({ id, persona, label }: { id: string; persona: SabiPersona; label: string }) {
   const toast = useToast();
   const key = `sabi:${persona}:${id}`;
   const playback = usePlayback(key);
   const [preparing, setPreparing] = useState(false);
+  const [url, setUrl] = useState<string | null>(null);
+  const [width, setWidth] = useState(0);
+  /** While dragging, the bar follows the finger instead of the player. */
+  const [dragging, setDragging] = useState<number | null>(null);
+  const loaded = playback.key === key && playback.durationMs > 0;
   const playing = playback.key === key && playback.playing;
+  const fraction = dragging ?? (loaded ? Math.min(1, playback.positionMs / playback.durationMs) : 0);
+
   const listen = async () => {
     if (preparing) return;
     try {
-      if (playing) return void (await togglePlayback(key, ''));
+      if (url) return void (await togglePlayback(key, url));
       setPreparing(true);
-      const url = await api.sabiSpeech(persona, id);
-      await togglePlayback(key, url);
+      const fresh = await api.sabiSpeech(persona, id);
+      setUrl(fresh);
+      await togglePlayback(key, fresh);
     } catch (error) {
       toast.showError(toApiError(error).code);
     } finally {
       setPreparing(false);
     }
   };
+
+  const at = (x: number) => (width > 0 ? Math.min(1, Math.max(0, x / width)) : 0);
+  const finish = (x: number) => {
+    setDragging(null);
+    void seekPlayback(key, at(x));
+  };
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: playing, busy: preparing }}
-      hitSlop={8}
-      onPress={() => void listen()}
-      style={({ pressed }) => [styles.listen, pressed ? styles.pressed : null]}
-    >
-      {preparing ? (
-        <LoaderCircle size={15} color={colors.white} />
-      ) : playing ? (
-        <Square size={13} color={colors.white} fill={colors.white} />
-      ) : (
-        <Volume2 size={15} color={colors.white} />
-      )}
-      <MediumText fontSize={12} color={colors.white}>
-        {label}
-      </MediumText>
-    </Pressable>
+    <View style={styles.listenRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: playing, busy: preparing }}
+        hitSlop={8}
+        onPress={() => void listen()}
+        style={({ pressed }) => [styles.listen, pressed ? styles.pressed : null]}
+      >
+        {preparing ? (
+          <LoaderCircle size={15} color={colors.white} />
+        ) : playing ? (
+          <Pause size={15} color={colors.white} fill={colors.white} />
+        ) : (
+          <Volume2 size={15} color={colors.white} />
+        )}
+        {loaded ? null : (
+          <MediumText fontSize={12} color={colors.white}>
+            {label}
+          </MediumText>
+        )}
+      </Pressable>
+      {loaded ? (
+        <>
+          <View
+            accessibilityRole="adjustable"
+            accessibilityLabel={label}
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(event) =>
+              void seekPlayback(key, fraction + (event.nativeEvent.actionName === 'increment' ? 0.1 : -0.1))
+            }
+            hitSlop={{ top: 14, bottom: 14 }}
+            onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+            onStartShouldSetResponder={() => true}
+            onMoveShouldSetResponder={() => true}
+            onResponderTerminationRequest={() => false}
+            onResponderGrant={(event) => setDragging(at(event.nativeEvent.locationX))}
+            onResponderMove={(event) => setDragging(at(event.nativeEvent.locationX))}
+            onResponderRelease={(event) => finish(event.nativeEvent.locationX)}
+            onResponderTerminate={() => setDragging(null)}
+            style={styles.seek}
+          >
+            <View style={styles.seekTrack}>
+              <View style={[styles.seekFill, { width: `${fraction * 100}%` }]} />
+            </View>
+            <View style={[styles.seekThumb, { left: Math.max(0, fraction * width - 7) }]} />
+          </View>
+          <RegularText fontSize={11} color={colors.gray} style={styles.seekTime}>
+            {formatDuration(fraction * playback.durationMs)} / {formatDuration(playback.durationMs)}
+          </RegularText>
+        </>
+      ) : null}
+    </View>
   );
 }
 
@@ -347,19 +400,11 @@ export default function AssistantScreen() {
           onPress={openPersonaMenu}
           style={({ pressed }) => [styles.identity, pressed ? styles.pressed : null]}
         >
-          {persona === 'uncle' ? (
-            <View style={[styles.avatar, styles.uncleAvatar]}>
-              <BoldText fontSize={14} color={colors.black}>
-                US
-              </BoldText>
-            </View>
-          ) : (
-            <Image source={avatar} style={styles.avatar} />
-          )}
+          <Image source={persona === 'uncle' ? uncleAvatar : avatar} style={styles.avatar} />
           <View>
             <BoldText fontSize={18}>{persona === 'uncle' ? t('assistant.uncleTitle') : t('assistant.title')}</BoldText>
             <RegularText fontSize={12} color={colors.gray}>
-              {thinking ? t('assistant.thinking') : t('assistant.subtitle')}
+              {thinking ? t(persona === 'uncle' ? 'assistant.uncleThinking' : 'assistant.thinking') : t('assistant.subtitle')}
             </RegularText>
           </View>
           <ChevronDown size={16} color={colors.gray} />
@@ -440,7 +485,7 @@ export default function AssistantScreen() {
             onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
             ListEmptyComponent={
               <View style={styles.empty}>
-                <Image source={avatar} style={styles.emptyAvatar} />
+                <Image source={persona === 'uncle' ? uncleAvatar : avatar} style={styles.emptyAvatar} />
                 <BoldText fontSize={20} center>
                   {t(persona === 'uncle' ? 'assistant.uncleEmptyTitle' : 'assistant.emptyTitle')}
                 </BoldText>
@@ -463,7 +508,7 @@ export default function AssistantScreen() {
                 </View>
               </View>
             }
-            ListFooterComponent={thinking ? <TypingBubbles label={t('assistant.thinking')} /> : undefined}
+            ListFooterComponent={thinking ? <TypingBubbles label={t(persona === 'uncle' ? 'assistant.uncleThinking' : 'assistant.thinking')} /> : undefined}
             renderItem={({ item }) => {
               const mine = item.role === 'user';
               const tiles = toTiles(item._id, item.attachments);
@@ -569,12 +614,16 @@ const styles = StyleSheet.create({
   },
   avatar: { width: 40, height: 40, borderRadius: 20 },
   shimmer: { flex: 1 },
-  uncleAvatar: { backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center' },
+  listenRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6, alignSelf: 'stretch', maxWidth: 320 },
+  seek: { flex: 1, height: 24, justifyContent: 'center' },
+  seekTrack: { height: 4, borderRadius: 2, backgroundColor: colors.cardStrong, overflow: 'hidden' },
+  seekFill: { height: 4, backgroundColor: colors.pureWhite },
+  seekThumb: { position: 'absolute', width: 14, height: 14, borderRadius: 7, backgroundColor: colors.pureWhite },
+  seekTime: { minWidth: 70 },
   listen: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radius.pill,

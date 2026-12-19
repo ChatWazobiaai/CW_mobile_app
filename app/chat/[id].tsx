@@ -2,6 +2,7 @@ import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Camera,
+  Mic,
   Check,
   Eye,
   Film,
@@ -15,7 +16,6 @@ import {
   Images,
   Languages,
   MessageCircleHeart,
-  Mic,
   Search,
   SlidersHorizontal,
   UserRound,
@@ -237,6 +237,7 @@ export default function ChatScreen() {
     groupCalls.groupCall.phase !== "ended" &&
     groupCalls.groupCall.session.messagesArrayID === messagesArrayID;
   const targetLanguage = user?.translationLanguage ?? "pcm";
+  const readAloudVoice = user?.readAloudVoice === "uncle" ? "uncle" : "aunty";
 
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -385,7 +386,7 @@ export default function ChatScreen() {
     async (message: Message) => {
       const key = `${message.messageId}:speech`;
       const language = overrides[message.messageId] ?? targetLanguage;
-      const ready = message.translations[language]?.audioUrl;
+      const ready = message.translations[language]?.voices?.[readAloudVoice];
       if (ready) {
         await togglePlayback(key, ready);
         return;
@@ -394,7 +395,7 @@ export default function ChatScreen() {
       try {
         const updated = await api.speakMessage(message.messageId, language);
         dispatch(messageReceived(updated));
-        const url = updated.translations[language]?.audioUrl;
+        const url = updated.translations[language]?.voices?.[readAloudVoice];
         if (url) await togglePlayback(key, url);
       } catch (error) {
         toast.showError(toApiError(error).code);
@@ -402,7 +403,7 @@ export default function ChatScreen() {
         setPreparingAudio(null);
       }
     },
-    [dispatch, overrides, targetLanguage, toast],
+    [dispatch, overrides, readAloudVoice, targetLanguage, toast],
   );
 
   // ── Sending ─────────────────────────────────────────────────────────────
@@ -1145,6 +1146,12 @@ export default function ChatScreen() {
               labels={floatingLabels}
               onAction={onFloatingAction}
               bounds={area}
+              // Hold the button to record a voice note; letting go sends it.
+              onHoldStart={editing ? undefined : () => void startRecording()}
+              onHoldEnd={(cancelled) => {
+                if (cancelled) void recorder.cancel();
+                else void sendRecording();
+              }}
             />
           ) : null}
         </View>
@@ -1311,6 +1318,19 @@ export default function ChatScreen() {
               placeholder={t("chat.placeholder")}
               sendLabel={t("common.send")}
               busy={savingEdit}
+              idleAction={
+                // The floating button records (hold it); the mic only returns when that button is turned off.
+                editing || showFloating ? undefined : (
+                  <IconButton
+                    label={t("chat.recordHint")}
+                    size={50}
+                    backgroundColor={colors.black}
+                    onPress={() => void startRecording()}
+                  >
+                    <Mic size={20} color={colors.white} />
+                  </IconButton>
+                )
+              }
               left={
                 editing ? undefined : (
                   <Pressable
@@ -1322,18 +1342,6 @@ export default function ChatScreen() {
                   >
                     <ImagePlus size={20} color={colors.gray} />
                   </Pressable>
-                )
-              }
-              idleAction={
-                editing ? undefined : (
-                  <IconButton
-                    label={t("chat.recordHint")}
-                    size={50}
-                    backgroundColor={colors.black}
-                    onPress={() => void startRecording()}
-                  >
-                    <Mic size={20} color={colors.white} />
-                  </IconButton>
                 )
               }
             />

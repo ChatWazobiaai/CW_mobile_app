@@ -151,7 +151,7 @@ export interface OtpTicket {
 }
 
 export type ProfileUpdate = Partial<
-  Pick<User, 'username' | 'profilePictureUrl' | 'language' | 'translationLanguage' | 'autoTranslate' | 'readReceipts' | 'promoPushes'>
+  Pick<User, 'username' | 'profilePictureUrl' | 'language' | 'translationLanguage' | 'autoTranslate' | 'readReceipts' | 'readAloudVoice' | 'promoPushes'>
 > & { handle?: string };
 
 export const api = {

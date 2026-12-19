@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from "expo-router";
-import { Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Phone, Mail, Megaphone, Gamepad2 } from 'lucide-react-native';
+import { Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, Volume2, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Phone, Mail, Megaphone, Gamepad2 } from 'lucide-react-native';
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Switch, View, AppState } from 'react-native';
 
@@ -49,6 +49,22 @@ export default function SettingsScreen() {
   const togglePromoPushes = async (value: boolean) => {
     const result = await dispatch(updateProfile({ promoPushes: value }));
     if (updateProfile.rejected.match(result)) toast.showError(result.payload);
+  };
+
+  const chooseReadAloudVoice = () => {
+    const pick = async (voice: "aunty" | "uncle") => {
+      const result = await dispatch(updateProfile({ readAloudVoice: voice }));
+      if (updateProfile.rejected.match(result)) toast.showError(result.payload);
+    };
+    dialog.show({
+      title: t("settings.readAloudVoice"),
+      message: t("settings.readAloudVoiceHint"),
+      actions: [
+        { label: t("assistant.title"), onPress: () => void pick("aunty") },
+        { label: t("assistant.uncleTitle"), onPress: () => void pick("uncle") },
+        { label: t("common.cancel"), style: "cancel" },
+      ],
+    });
   };
 
   const toggleReadReceipts = async (value: boolean) => {
@@ -246,6 +262,13 @@ export default function SettingsScreen() {
                 thumbColor={colors.pureWhite}
               />
             }
+          />
+          <SettingsRow
+            icon={<Volume2 size={18} color={colors.primary} />}
+            title={t("settings.readAloudVoice")}
+            hint={t("settings.readAloudVoiceHint")}
+            onPress={chooseReadAloudVoice}
+            value={user?.readAloudVoice === "uncle" ? t("assistant.uncleTitle") : t("assistant.title")}
           />
           <SettingsRow
             icon={<Eye size={18} color={colors.primary} />}

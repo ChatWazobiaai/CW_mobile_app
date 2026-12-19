@@ -27,7 +27,14 @@ interface FloatingMenuProps<A extends string = FloatingAction> {
   keepOpen?: (action: A) => boolean;
   /** Area the button may be dragged within. Omit for a fixed preview with the fan shown. */
   bounds?: { width: number; height: number };
+  /** Press and hold the button (instead of tapping it): called when the hold starts. */
+  onHoldStart?: () => void;
+  /** The hold ended: released normally, or cancelled when the system took the touch away. */
+  onHoldEnd?: (cancelled: boolean) => void;
 }
+
+/** How long a press must last before it counts as a hold rather than a tap. */
+const HOLD_MS = 280;
 
 /** Petals from the start of the arc to its end (left to right when the fan opens upwards). */
 const CHAT_ITEMS: FloatingItem<FloatingAction>[] = [
@@ -209,7 +216,7 @@ function Fan({
  * Round floating button (chat and calls screens). Drag it anywhere inside `bounds`; a tap (a touch
  * that does not travel) fans out its actions in an arc that opens towards free space.
  */
-export function FloatingMenu<A extends string = FloatingAction>({ size, labels, onAction, bounds, items: given, icon = Mic, keepOpen }: FloatingMenuProps<A>) {
+export function FloatingMenu<A extends string = FloatingAction>({ size, labels, onAction, bounds, items: given, icon = Mic, keepOpen, onHoldStart, onHoldEnd }: FloatingMenuProps<A>) {
   const items = (given ?? CHAT_ITEMS) as FloatingItem[];
   const diameter = floatingMenuDiameter(size);
   const [open, setOpen] = useState(false);
@@ -219,6 +226,23 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const position = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const progress = useRef(items.map(() => new Animated.Value(bounds ? 0 : 1))).current;
+
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout> | null; active: boolean }>({ timer: null, active: false });
+  const holdScale = useRef(new Animated.Value(1)).current;
+  const holdHandlers = useRef({ onHoldStart, onHoldEnd });
+  holdHandlers.current = { onHoldStart, onHoldEnd };
+  const endHold = (cancelled: boolean): boolean => {
+    if (hold.current.timer) clearTimeout(hold.current.timer);
+    hold.current.timer = null;
+    if (!hold.current.active) return false;
+    hold.current.active = false;
+    Animated.spring(holdScale, { toValue: 1, useNativeDriver: true, bounciness: 6 }).start();
+    holdHandlers.current.onHoldEnd?.(cancelled);
+    return true;
+  };
+  const endHoldRef = useRef(endHold);
+  endHoldRef.current = endHold;
+  useEffect(() => () => void endHoldRef.current(true), []);
 
   const latest = useRef({ offset, width: 0, height: 0, diameter });
   latest.current = { offset, width: bounds?.width ?? 0, height: bounds?.height ?? 0, diameter };
@@ -280,13 +304,29 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => !hold.current.active,
+        onPanResponderGrant: () => {
+          if (!holdHandlers.current.onHoldStart) return;
+          hold.current.timer = setTimeout(() => {
+            hold.current.timer = null;
+            hold.current.active = true;
+            setOpen(false);
+            Animated.spring(holdScale, { toValue: 1.18, useNativeDriver: true, bounciness: 8 }).start();
+            holdHandlers.current.onHoldStart?.();
+          }, HOLD_MS);
+        },
         onPanResponderMove: (_, gesture) => {
+          // Holding to record: the button stays put under the finger.
+          if (hold.current.active) return;
           if (Math.abs(gesture.dx) <= TAP_SLOP && Math.abs(gesture.dy) <= TAP_SLOP) return;
+          if (hold.current.timer) clearTimeout(hold.current.timer);
+          hold.current.timer = null;
           setOpen(false);
           const start = latest.current.offset;
           position.setValue({ x: start.x + gesture.dx, y: start.y + gesture.dy });
         },
         onPanResponderRelease: (_, gesture) => {
+          if (endHoldRef.current(false)) return;
           const { offset: start, width: w, height: h, diameter: d } = latest.current;
           if (Math.abs(gesture.dx) <= TAP_SLOP && Math.abs(gesture.dy) <= TAP_SLOP) {
             // The open/close effect moves the button to where the fan fits, and back.
@@ -299,6 +339,7 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
           Animated.spring(position, { toValue: { x, y }, useNativeDriver: true, bounciness: 4 }).start();
         },
         onPanResponderTerminate: () => {
+          endHoldRef.current(true);
           position.setValue(latest.current.offset);
         },
       }),
@@ -351,7 +392,7 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
         accessibilityLabel={open ? labels.close : labels.open}
         accessibilityState={{ expanded: open }}
         onAccessibilityTap={() => setOpen((value) => !value)}
-        style={[styles.floating, { transform: position.getTranslateTransform() }]}
+        style={[styles.floating, { transform: [...position.getTranslateTransform(), { scale: holdScale }] }]}
       >
         <Fab diameter={diameter} icon={icon} />
       </Animated.View>

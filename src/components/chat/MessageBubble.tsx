@@ -110,7 +110,8 @@ function MessageBubbleBase({
   onOpenProfile,
 }: MessageBubbleProps) {
   const { t } = useTranslation();
-  const [showTranscript, setShowTranscript] = useState(false);
+  // A voice note's words (or their translation) show right away, so it can simply be read.
+  const [showTranscript, setShowTranscript] = useState(true);
   const [showOriginal, setShowOriginal] = useState(false);
   // Picking another language means the reader wants to see that translation.
   useEffect(() => {
@@ -231,7 +232,7 @@ function MessageBubbleBase({
                 {hasTranslation
                   ? shownText
                   : transcription?.status === 'done'
-                    ? transcription.text
+                    ? transcription.text.trim() || t('chat.noWordsHeard')
                     : transcription?.status === 'failed'
                       ? t('chat.transcriptionFailed')
                       : t('chat.transcribing')}
