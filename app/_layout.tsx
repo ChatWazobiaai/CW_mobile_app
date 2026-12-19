@@ -7,7 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { Provider } from 'react-redux';
 
 import { usePushNotifications } from '@/hooks/usePushNotifications';
@@ -103,7 +103,8 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontFiles);
   return (
     <Provider store={store}>
-      <SafeAreaProvider>
+      {/* Known from the first frame, so screens don't jump once the notch and home bar are measured. */}
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <StatusBar style="light" />
         <ToastProvider>
           <DialogProvider>

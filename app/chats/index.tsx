@@ -183,9 +183,16 @@ export default function ChatsScreen() {
         <Avatar uri={item.peer.profilePictureUrl} name={item.peer.name} size={54} online={item.peer.online} />
         <View style={styles.text}>
           <View style={styles.line}>
-            <BoldText fontSize={16} numberOfLines={1} style={styles.name}>
+            <BoldText fontSize={16} numberOfLines={1} style={styles.name} color={item.peer.deleted ? colors.gray : colors.white}>
               {item.peer.name}
             </BoldText>
+            {item.peer.deleted ? (
+              <View style={styles.deletedTag}>
+                <MediumText fontSize={11} color={colors.gray}>
+                  {t('chat.accountDeleted')}
+                </MediumText>
+              </View>
+            ) : null}
             <RegularText fontSize={12} color={item.unreadCount > 0 ? colors.primary : colors.gray}>
               {formatListTime(last?.createdAt ?? item.updatedAt)}
             </RegularText>
@@ -299,6 +306,7 @@ export default function ChatsScreen() {
 }
 
 const styles = StyleSheet.create({
+  deletedTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
   list: { flexGrow: 1, paddingBottom: 24 },
   search: { marginBottom: 8, gap: 10 },
   filters: { flexDirection: 'row', gap: 8 },

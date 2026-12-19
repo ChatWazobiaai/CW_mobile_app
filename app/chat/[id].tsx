@@ -4,6 +4,7 @@ import { useRouter } from "@/hooks/useRouter";
 import {
   Camera,
   Contact,
+  UserX,
   Mic,
   Check,
   Eye,
@@ -193,6 +194,8 @@ export default function ChatScreen() {
   );
 
   const peer = conversation?.peer ?? null;
+  /** Their account is gone: the chat can be read, not written to or called. */
+  const peerDeleted = !messagesArrayID.startsWith("g") && Boolean(peer?.deleted);
   // Groups and teams: ids start with "g".
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const { isBlocked } = useBlocked();
@@ -959,7 +962,9 @@ export default function ChatScreen() {
     setArea({ width, height });
   };
 
-  const subtitle = peerTyping
+  const subtitle = peerDeleted
+    ? t("chat.accountDeleted")
+    : peerTyping
     ? t("chat.typing")
     : isGroup
       ? `${groupMeta?.parentName ? `${t("groups.teamOf", { name: groupMeta.parentName })} · ` : ""}${t("groups.members", { count: groupMeta?.memberCount ?? group?.memberCount ?? 0 })}`
@@ -1043,7 +1048,7 @@ export default function ChatScreen() {
           </View>
         </Pressable>
         {/* With the floating button turned off, its call actions sit in the header instead. */}
-        {!showFloating ? (
+        {!showFloating && !peerDeleted ? (
           <>
             <Pressable
               accessibilityRole="button"
@@ -1228,7 +1233,7 @@ export default function ChatScreen() {
               )
             }
           />
-          {showFloating && area.height > 0 ? (
+          {showFloating && area.height > 0 && !peerDeleted ? (
             <FloatingMenu
               size={floatingSize}
               labels={floatingLabels}
@@ -1366,7 +1371,14 @@ export default function ChatScreen() {
             }
           />
 
-          {!isGroup && receiverId && isBlocked(receiverId) ? (
+          {peerDeleted ? (
+            <View style={styles.blockedBar}>
+              <UserX size={18} color={colors.black} />
+              <RegularText fontSize={14} color={colors.black} style={styles.flex1}>
+                {t("chat.accountDeletedNote", { name: peer?.name ?? "" })}
+              </RegularText>
+            </View>
+          ) : !isGroup && receiverId && isBlocked(receiverId) ? (
             <View style={styles.blockedBar}>
               <RegularText
                 fontSize={14}

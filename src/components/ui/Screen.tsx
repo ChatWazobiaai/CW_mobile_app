@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { Image, StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 
 import { colors } from '@/theme';
 
@@ -24,11 +24,17 @@ export function Screen({
   padded = true,
   style,
 }: ScreenProps) {
-  const body = (
-    <SafeAreaView edges={edges} style={[styles.flex, padded ? styles.padded : null, style]}>
-      {children}
-    </SafeAreaView>
-  );
+  // Spacing for the notch and home bar comes straight from the known insets, so the header and
+  // bottom bar sit in place from the first frame instead of shifting once measured.
+  const insets = useSafeAreaInsets();
+  const safe = {
+    paddingTop: edges.includes('top') ? insets.top : 0,
+    paddingBottom: edges.includes('bottom') ? insets.bottom : 0,
+    // Side spacing only when asked for: a 0 here would cancel the screen's own side padding.
+    ...(edges.includes('left') ? { paddingLeft: insets.left + (padded ? 16 : 0) } : {}),
+    ...(edges.includes('right') ? { paddingRight: insets.right + (padded ? 16 : 0) } : {}),
+  };
+  const body = <View style={[styles.flex, padded ? styles.padded : null, safe, style]}>{children}</View>;
   return (
     <View style={[styles.flex, { backgroundColor }]}>
       <StatusBar style={statusBar} />

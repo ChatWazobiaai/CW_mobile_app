@@ -210,8 +210,9 @@ export default function CallsScreen() {
       <View style={styles.row}>
         <Avatar uri={item.peer.profilePictureUrl} name={item.peer.name} size={50} online={item.peer.online} />
         <View style={styles.text}>
-          <BoldText fontSize={16} color={missed ? MISSED_RED : colors.white} numberOfLines={1}>
+          <BoldText fontSize={16} color={item.peer.deleted ? colors.gray : missed ? MISSED_RED : colors.white} numberOfLines={1}>
             {item.peer.name}
+            {item.peer.deleted ? ` · ${t('chat.accountDeleted')}` : ''}
           </BoldText>
           <View style={styles.meta}>
             <Direction size={13} color={missed ? MISSED_RED : colors.gray} />
@@ -225,6 +226,7 @@ export default function CallsScreen() {
         <IconButton
           label={t(item.type === 'video' ? 'calls.newVideo' : 'calls.newVoice')}
           onPress={() => void startCall(item.peer, item.type)}
+          disabled={item.peer.deleted}
           backgroundColor={colors.primaryFaded}
         >
           {item.type === 'video' ? <Video size={18} color={colors.primary} /> : <Phone size={18} color={colors.primary} />}
