@@ -1,4 +1,5 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { Globe, Link2, Mail, Nfc, Pencil, Phone, Share2, Tag } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

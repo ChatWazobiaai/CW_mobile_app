@@ -1,5 +1,6 @@
 import * as Clipboard from "expo-clipboard";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { useRouter } from "@/hooks/useRouter";
 import {
   Camera,
   Contact,
@@ -769,6 +770,10 @@ export default function ChatScreen() {
   );
 
   const onFloatingAction = (action: FloatingAction) => {
+    if (action === "contact") {
+      router.push({ pathname: "/chat/share-contact", params: { id: messagesArrayID } });
+      return;
+    }
     if (action === "camera") {
       void sendPhoto("camera");
       return;
@@ -969,6 +974,7 @@ export default function ChatScreen() {
     videoCall: t("chat.videoCall"),
     speaker: t("chat.recordHint"),
     camera: t("chat.sendPhoto"),
+    contact: t("chat.shareContact"),
     open: t("chat.openMenu"),
     close: t("chat.closeMenu"),
   };

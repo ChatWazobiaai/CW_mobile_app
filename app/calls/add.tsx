@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { useTranslation } from 'react-i18next';
 
 import { ContactPicker } from '@/components/ContactPicker';

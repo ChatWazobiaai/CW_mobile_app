@@ -1,5 +1,5 @@
 import { randomUUID } from 'expo-crypto';
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { ChevronRight, Coins, IdCard } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';

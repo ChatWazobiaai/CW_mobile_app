@@ -1,5 +1,6 @@
 import { useKeepAwake } from 'expo-keep-awake';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import {
   Captions,
   CaptionsOff,
@@ -20,7 +21,7 @@ import {
 } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackHandler, Image, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
@@ -93,6 +94,9 @@ function useElapsed(call: LiveCall | null): number {
   return call.connectedAt ? Math.max(0, now - call.connectedAt) : 0;
 }
 
+/** How long a call screen opened from a notification waits for its call to arrive. */
+const CALL_ARRIVAL_WAIT_MS = 15_000;
+
 export default function CallScreen() {
   useKeepAwake();
   const { t } = useTranslation();
@@ -112,12 +116,24 @@ export default function CallScreen() {
     if (movedToGroup) router.replace('/group-call');
   }, [movedToGroup, router]);
 
-  // Leave as soon as the call is gone (ended and cleared, or never existed).
+  // Leave once the call is gone. Opened from a ringing-call notification, the app may only learn
+  // about the call a moment later, once it reconnects: wait for it rather than closing at once.
+  const [seenCall, setSeenCall] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    if (current) setSeenCall(true);
+  }, [current]);
+  useEffect(() => {
+    if (current || seenCall) return;
+    const timer = setTimeout(() => setGaveUp(true), CALL_ARRIVAL_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [current, seenCall]);
   useEffect(() => {
     if (current || movedToGroup) return;
+    if (!seenCall && !gaveUp) return;
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)');
-  }, [current, movedToGroup, router]);
+  }, [current, gaveUp, movedToGroup, router, seenCall]);
 
   // Answer or Decline pressed on the Android call notification.
   const handledAction = useRef(false);
@@ -138,7 +154,16 @@ export default function CallScreen() {
     return () => subscription.remove();
   }, []);
 
-  if (!current) return <View style={styles.root} />;
+  if (!current) {
+    return (
+      <View style={[styles.root, styles.waiting]}>
+        <ActivityIndicator color={colors.white} />
+        <RegularText fontSize={14} color={colors.gray}>
+          {t('calls.connecting')}
+        </RegularText>
+      </View>
+    );
+  }
 
   const { session, phase } = current;
   const video = session.type === 'video';
@@ -386,6 +411,7 @@ export default function CallScreen() {
 }
 
 const styles = StyleSheet.create({
+  waiting: { alignItems: 'center', justifyContent: 'center', gap: 12 },
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
   root: { flex: 1, backgroundColor: colors.black },
   flex: { flex: 1 },

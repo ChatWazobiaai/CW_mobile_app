@@ -1,4 +1,5 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { SwipeRow } from '@/components/chat/SwipeRow';
 import { CalendarClock, Phone, Pin, PinOff, Plus, Star, StarOff, Trash2, PhoneIncoming, PhoneMissed, PhoneOutgoing, Video, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';

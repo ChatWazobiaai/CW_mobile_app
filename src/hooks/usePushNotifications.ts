@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { useEffect, useRef } from 'react';
 
 import { launchTap, onNotificationTap, registerForPush, type NotificationTap } from '@/services/notifications';

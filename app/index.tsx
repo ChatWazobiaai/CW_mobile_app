@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 

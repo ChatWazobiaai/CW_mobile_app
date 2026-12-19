@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useSingleTap } from '@/hooks/useSingleTap';
 import { colors, radius } from '@/theme';
 
 import { BoldText } from './Text';
@@ -39,6 +40,8 @@ export function Button({
   style,
   testID,
 }: ButtonProps) {
+  // A quick double tap runs the action once.
+  const singleTap = useSingleTap(onPress);
   const tone = palette[variant];
   const blocked = disabled || loading;
   return (
@@ -48,7 +51,7 @@ export function Button({
       accessibilityLabel={title}
       accessibilityState={{ disabled: blocked, busy: loading }}
       disabled={blocked}
-      onPress={onPress}
+      onPress={singleTap}
       style={({ pressed }) => [
         styles.base,
         compact ? styles.compact : null,

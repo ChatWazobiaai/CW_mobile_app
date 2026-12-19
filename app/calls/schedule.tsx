@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { CalendarClock, Phone, Video } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

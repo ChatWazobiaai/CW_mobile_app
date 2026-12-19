@@ -1,4 +1,5 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { Bell, BellOff, MessageSquarePlus, MessagesSquare, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, PinOff, Star, StarOff, Trash2, Video } from 'lucide-react-native';
 import { SwipeRow, type SwipeAction } from '@/components/chat/SwipeRow';
 import { callLogTitle, formatCallDuration } from '@/components/chat/CallLogRow';

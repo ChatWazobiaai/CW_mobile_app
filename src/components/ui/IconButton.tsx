@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useSingleTap } from '@/hooks/useSingleTap';
 import { colors } from '@/theme';
 
 interface IconButtonProps {
@@ -22,13 +23,15 @@ export function IconButton({
   disabled = false,
   style,
 }: IconButtonProps) {
+  // A quick double tap runs the action once.
+  const singleTap = useSingleTap(onPress);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={8}
       disabled={disabled}
-      onPress={onPress}
+      onPress={singleTap}
       style={({ pressed }) => [
         {
           width: size,

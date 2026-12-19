@@ -10,7 +10,7 @@ import { colors, radius } from '@/theme';
 import type { Message } from '@/types/shared';
 import { formatDay, formatDuration } from '@/utils/time';
 
-import { useRouter } from 'expo-router';
+import { useRouter } from '@/hooks/useRouter';
 import { openLink } from '@/services/openLink';
 import { MediaViewer, type ViewerMedia } from './ImageViewer';
 
