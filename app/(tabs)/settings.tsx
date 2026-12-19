@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from "expo-router";
-import { Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, Volume2, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Phone, Mail, Megaphone, Gamepad2, Radar } from 'lucide-react-native';
+import { Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, Volume2, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Phone, Mail, Megaphone, Gamepad2, Radar, UsersRound } from 'lucide-react-native';
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Switch, View, AppState } from 'react-native';
 
@@ -161,6 +161,12 @@ export default function SettingsScreen() {
                   : t("settings.creditsLeft", { count: credits.balance })
             }
             onPress={() => router.push("/pricing")}
+          />
+          <SettingsRow
+            icon={<UsersRound size={18} color={colors.white} />}
+            title={t("accounts.title")}
+            hint={t("accounts.hint")}
+            onPress={() => router.push("/settings/accounts")}
           />
           <SettingsRow
             icon={<Radar size={18} color={colors.white} />}

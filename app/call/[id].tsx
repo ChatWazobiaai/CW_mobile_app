@@ -12,6 +12,7 @@ import {
   SignalLow,
   SignalMedium,
   SwitchCamera,
+  UserPlus,
   Video,
   VideoOff,
   Volume2,
@@ -26,6 +27,7 @@ import { StatusBar } from 'expo-status-bar';
 import { FloatingMenu, type FloatingItem } from '@/components/chat/FloatingMenu';
 import { Avatar, BoldText, MediumText, RegularText } from '@/components/ui';
 import { useCall, type LiveCall } from '@/providers/CallProvider';
+import { useGroupCall } from '@/providers/GroupCallProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { getWebRTC } from '@/services/webrtc';
 import { useAppSelector } from '@/store/hooks';
@@ -103,12 +105,19 @@ export default function CallScreen() {
   const floatingSize = useAppSelector((state) => state.preferences.floatingButtonSize);
   const [area, setArea] = useState({ width: 0, height: 0 });
 
+  // Someone was added: this call became a conference, so hand over to the group screen.
+  const { groupCall } = useGroupCall();
+  const movedToGroup = groupCall !== null && groupCall.phase !== 'ended' && (!current || current.phase === 'ended');
+  useEffect(() => {
+    if (movedToGroup) router.replace('/group-call');
+  }, [movedToGroup, router]);
+
   // Leave as soon as the call is gone (ended and cleared, or never existed).
   useEffect(() => {
-    if (current) return;
+    if (current || movedToGroup) return;
     if (router.canGoBack()) router.back();
     else router.replace('/(tabs)');
-  }, [current, router]);
+  }, [current, movedToGroup, router]);
 
   // Answer or Decline pressed on the Android call notification.
   const handledAction = useRef(false);
@@ -177,16 +186,18 @@ export default function CallScreen() {
   const overVideo = Boolean(showRemoteVideo);
 
   // The call controls live on the floating button, as in the chat.
-  type CallAction = 'speaker' | 'camera' | 'mute' | 'flip' | 'end' | 'accept';
+  type CallAction = 'speaker' | 'camera' | 'mute' | 'flip' | 'add' | 'end' | 'accept';
   const callItems: FloatingItem<CallAction>[] = [
-    { action: 'speaker', icon: current.speakerOn ? Volume2 : VolumeX },
+    { action: 'speaker', icon: current.speakerOn ? Volume2 : VolumeX, active: current.speakerOn },
     ...(video
       ? ([
-          { action: 'camera', icon: current.cameraOff ? VideoOff : Video },
+          { action: 'camera', icon: current.cameraOff ? VideoOff : Video, active: !current.cameraOff },
           { action: 'flip', icon: SwitchCamera },
         ] as FloatingItem<CallAction>[])
       : []),
-    { action: 'mute', icon: current.muted ? MicOff : Mic },
+    { action: 'mute', icon: current.muted ? MicOff : Mic, active: current.muted },
+    // Ring someone else in, turning this into a conference. Only once the call is answered.
+    ...(phase === 'active' ? ([{ action: 'add', icon: UserPlus }] as FloatingItem<CallAction>[]) : []),
     { action: 'end', icon: PhoneOff, tone: 'danger' },
   ];
   const callLabels = {
@@ -194,6 +205,7 @@ export default function CallScreen() {
     camera: t('calls.camera'),
     flip: t('calls.switchCamera'),
     mute: t(current.muted ? 'calls.unmute' : 'calls.mute'),
+    add: t('calls.addPeople'),
     end: t(phase === 'incoming' ? 'calls.decline' : 'calls.end'),
     accept: t('calls.accept'),
     open: t('chat.openMenu'),
@@ -205,6 +217,7 @@ export default function CallScreen() {
     else if (action === 'flip') { if (!current.cameraOff) switchCamera(); }
     else if (action === 'mute') toggleMute();
     else if (action === 'accept') void accept();
+    else if (action === 'add') router.push('/calls/add');
     else hangup();
   };
 
@@ -364,7 +377,7 @@ export default function CallScreen() {
           items={callItems}
           labels={callLabels}
           onAction={onCallAction}
-          keepOpen={(action) => action !== 'end'}
+          keepOpen={(action) => action !== 'end' && action !== 'add'}
           bounds={area}
         />
       ) : null}

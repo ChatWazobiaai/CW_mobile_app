@@ -1,5 +1,6 @@
 import { Camera, ChevronUp, Lock, Mic, Phone, Video, Volume2, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { BlurView } from 'expo-blur';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -7,11 +8,17 @@ import { colors } from '@/theme';
 
 export type FloatingAction = 'voiceCall' | 'videoCall' | 'speaker' | 'camera';
 
+/** Frosted, see-through look for switches that are off. */
+const GLASS_FILL = 'rgba(255,255,255,0.12)';
+const GLASS_EDGE = 'rgba(255,255,255,0.28)';
+
 export interface FloatingItem<A extends string = string> {
   action: A;
   icon: LucideIcon;
   /** danger: a red petal, for actions like ending a call. accept: a green one. */
   tone?: 'danger' | 'accept';
+  /** A switch such as speaker or mute: on is solid white, off is clear frosted glass. Leave out for plain actions. */
+  active?: boolean;
 }
 
 interface FloatingMenuProps<A extends string = FloatingAction> {
@@ -166,6 +173,8 @@ function Fan({
         const folded = middle - direction;
         const value = progress[index]!;
         const Icon = item.icon;
+        // An off switch shows the call through it, like liquid glass.
+        const glass = !item.tone && item.active === false;
         return (
           <Animated.View
             key={item.action}
@@ -185,8 +194,8 @@ function Fan({
             <Svg width={box} height={box} style={StyleSheet.absoluteFill} pointerEvents="none">
               <Path
                 d={sectorPath(c, inner + 2, outer - 2, from, to)}
-                fill={item.tone === 'danger' ? DANGER : item.tone === 'accept' ? colors.switchOn : colors.white}
-                stroke={colors.surfaceRaised}
+                fill={item.tone === 'danger' ? DANGER : item.tone === 'accept' ? colors.switchOn : glass ? GLASS_FILL : colors.white}
+                stroke={glass ? GLASS_EDGE : colors.surfaceRaised}
                 strokeWidth={3}
                 strokeLinejoin="round"
               />
@@ -206,11 +215,13 @@ function Fan({
                   left: c + iconRadius * Math.cos(rad(middle)) - button / 2,
                   top: c - iconRadius * Math.sin(rad(middle)) - button / 2,
                 },
-                pressed && !item.tone ? styles.petalPressed : null,
-                pressed && item.tone ? styles.petalTonePressed : null,
+                glass ? styles.petalGlass : null,
+                pressed && !item.tone && !glass ? styles.petalPressed : null,
+                pressed && (item.tone || glass) ? styles.petalTonePressed : null,
               ]}
             >
-              <Icon size={Math.min(24, button * 0.5)} color={item.tone ? colors.pureWhite : colors.black} strokeWidth={2.2} />
+              {glass ? <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} pointerEvents="none" /> : null}
+              <Icon size={Math.min(24, button * 0.5)} color={item.tone || glass ? colors.pureWhite : colors.black} strokeWidth={2.2} />
             </Pressable>
           </Animated.View>
         );
@@ -486,6 +497,7 @@ const styles = StyleSheet.create({
   petalButton: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   petalPressed: { backgroundColor: colors.chatField },
   petalTonePressed: { opacity: 0.7 },
+  petalGlass: { overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: GLASS_EDGE },
   previewFan: { position: 'absolute', left: 0, top: 0 },
   previewFab: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });

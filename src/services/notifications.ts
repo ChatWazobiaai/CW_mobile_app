@@ -126,12 +126,36 @@ export async function registerForPush(): Promise<boolean> {
   }
 }
 
-/** Stops pushes to this phone; called before signing out. */
-export async function unregisterForPush(): Promise<void> {
-  const token = registeredToken;
+/** This phone's push address, asked of the system when the app hasn't registered it since it started. */
+async function devicePushToken(): Promise<string | null> {
+  if (registeredToken) return registeredToken;
+  if (!Notifications || !Device) return null;
+  try {
+    if (!Device.isDevice && Platform.OS === 'ios') return null;
+    if (!(await Notifications.getPermissionsAsync()).granted) return null;
+    const projectId =
+      (Constants.expoConfig?.extra?.eas as { projectId?: string } | undefined)?.projectId ?? Constants.easConfig?.projectId;
+    return (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
+  } catch {
+    return null;
+  }
+}
+
+/** The server already dropped this phone's token (account deleted, session gone): register afresh at the next sign-in. */
+export function forgetPushToken(): void {
   registeredToken = null;
-  if (!token) return;
+}
+
+/**
+ * Stops pushes to this phone; called before signing out. Returns the token so the sign-out
+ * request can remove it too, in case this request doesn't get through.
+ */
+export async function unregisterForPush(): Promise<string | null> {
+  const token = await devicePushToken();
+  registeredToken = null;
+  if (!token) return null;
   await api.removePushToken(token).catch(() => undefined);
+  return token;
 }
 
 /** Removes notifications about a call once it is answered, declined or over. */

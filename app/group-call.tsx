@@ -1,7 +1,8 @@
+import { BlurView } from 'expo-blur';
 import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
-import { Mic, MicOff, Phone, PhoneOff, SwitchCamera, Users, Video, VideoOff, Volume2, VolumeX } from 'lucide-react-native';
+import { Mic, MicOff, Phone, PhoneOff, SwitchCamera, UserPlus, Users, Video, VideoOff, Volume2, VolumeX } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -38,9 +39,11 @@ function RoundButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.round,
-        { backgroundColor: danger || active ? colors.pureWhite : colors.cardStrong, opacity: disabled ? 0.35 : pressed ? 0.75 : 1 },
+        danger || active ? { backgroundColor: colors.pureWhite } : styles.roundGlass,
+        { opacity: disabled ? 0.35 : pressed ? 0.75 : 1 },
       ]}
     >
+      {danger || active ? null : <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} pointerEvents="none" />}
       {children}
     </Pressable>
   );
@@ -222,6 +225,9 @@ export default function GroupCallScreen() {
             <RoundButton label={t('calls.switchCamera')} onPress={switchCamera} disabled={!video || groupCall.cameraOff}>
               <SwitchCamera size={22} color={colors.white} />
             </RoundButton>
+            <RoundButton label={t('calls.addPeople')} onPress={() => router.push('/calls/add')} disabled={phase !== 'active'}>
+              <UserPlus size={22} color={colors.white} />
+            </RoundButton>
             <RoundButton label={t('groupCalls.leave')} onPress={leave} danger>
               <PhoneOff size={22} color={colors.black} />
             </RoundButton>
@@ -269,5 +275,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 12,
     marginBottom: 8,
   },
-  round: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  // Off switches: clear frosted glass over the call.
+  roundGlass: { backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.28)' },
 });

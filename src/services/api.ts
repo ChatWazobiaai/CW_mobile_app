@@ -161,8 +161,8 @@ export const api = {
     request<OtpTicket>({ method: 'POST', url: '/api/auth/resend-otp', data: { phoneNumber } }),
   verifyOtp: (phoneNumber: string, otp: string) =>
     request<AuthSession>({ method: 'POST', url: '/api/auth/verify-otp', data: { phoneNumber, otp } }),
-  logout: (refreshToken: string) =>
-    request<null>({ method: 'POST', url: '/api/auth/logout', data: { refreshToken } }),
+  logout: (refreshToken: string, pushToken?: string | null) =>
+    request<null>({ method: 'POST', url: '/api/auth/logout', data: { refreshToken, ...(pushToken ? { pushToken } : {}) } }),
   me: () => request<{ user: User }>({ method: 'GET', url: '/api/auth/me' }).then((data) => data.user),
   /** Sends codes to my current and new phone number or email. */
   startContactChange: (kind: 'phone' | 'email', value: string) =>

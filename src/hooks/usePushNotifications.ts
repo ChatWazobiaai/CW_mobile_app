@@ -34,7 +34,8 @@ export function usePushNotifications(ready: boolean): void {
         case 'groupCall':
           // Reconnecting re-rings a call still in progress; the group's chat offers "Join" too.
           connectSocket();
-          router.push({ pathname: '/chat/[id]', params: { id: data.groupId } });
+          // A conference belongs to no group, so there is no chat to open.
+          if (data.groupId) router.push({ pathname: '/chat/[id]', params: { id: data.groupId } });
           break;
         case 'missedCall':
         case 'scheduledCall':

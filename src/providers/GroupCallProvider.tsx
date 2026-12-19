@@ -45,6 +45,8 @@ interface GroupCallApi {
   running: Record<string, GroupCallSession | null>;
   start: (messagesArrayID: string, type: CallType, memberIds: string[]) => Promise<void>;
   join: (session: GroupCallSession) => Promise<void>;
+  /** Rings people into the call I'm in. From a one-to-one call this turns it into a conference. */
+  addPeople: (memberIds: string[]) => Promise<boolean>;
   decline: () => void;
   leave: () => void;
   toggleMute: () => void;
@@ -70,7 +72,7 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
-  const { call: oneToOne } = useCall();
+  const { call: oneToOne, hangup: hangupOneToOne } = useCall();
   const userId = useAppSelector((state) => state.user.user?._id ?? null);
 
   const [groupCall, setGroupCall] = useState<LiveGroupCall | null>(null);
@@ -79,6 +81,8 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
   const engine = useRef<GroupCallEngine | null>(null);
   const busy = useRef(false);
   const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Offers that arrive before the microphone is open wait here instead of being lost.
+  const pendingSignals = useRef<{ callId: string; from: string; signal: Parameters<GroupCallEngine['handleSignal']>[1] }[]>([]);
   const oneToOneRef = useRef(oneToOne);
   oneToOneRef.current = oneToOne;
 
@@ -144,6 +148,9 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
         created.close();
         return null;
       }
+      const waiting = pendingSignals.current.filter((item) => item.callId === callId);
+      pendingSignals.current = [];
+      for (const item of waiting) await created.handleSignal(item.from, item.signal).catch(() => undefined);
       return created;
     },
     [patchMember, update],
@@ -244,8 +251,8 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
   );
 
   const join = useCallback(
-    async (session: GroupCallSession) => {
-      if (!userId || busy.current || busyElsewhere()) return;
+    async (session: GroupCallSession, moving = false) => {
+      if (!userId || busy.current || (!moving && busyElsewhere())) return;
       if (inCall() && ref.current?.phase !== 'incoming') return;
       if (!callsSupported()) {
         toast.show(t('calls.needsBuild'), 'error');
@@ -257,7 +264,8 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
         if (!(await ensurePermissions(session.type))) return;
         stopPlayback();
         enter(session, 'joining');
-        router.push('/group-call');
+        // Moving from a one-to-one call: its screen hands over to the group screen itself.
+        if (!moving) router.push('/group-call');
         try {
           const created = await connect(session);
           if (!created) return;
@@ -275,6 +283,48 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [adopt, connect, enter, ensurePermissions, fail, router, t, toast, update, userId],
+  );
+
+  const addPeople = useCallback(
+    async (memberIds: string[]) => {
+      if (!userId || busy.current || memberIds.length === 0) return false;
+      const current = ref.current;
+      // Already in a group call or conference: just ring them.
+      if (current && current.phase === 'active') {
+        try {
+          const session = await withAck<GroupCallSession>((ack) => getSocket().emit('gcall:invite', { callId: current.session.callId, memberIds }, ack));
+          adopt(session);
+          return true;
+        } catch (error) {
+          toast.show(errorMessage(toApiError(error).code as LocalErrorCode), 'error');
+          return false;
+        }
+      }
+      const single = oneToOneRef.current;
+      if (!single || single.phase !== 'active') return false;
+      busy.current = true;
+      const callId = randomUUID();
+      try {
+        const session = await withAck<GroupCallSession>((ack) =>
+          getSocket().emit('gcall:conference', { callId, fromCallId: single.session.callId, type: single.session.type, memberIds }, ack),
+        );
+        // The conference is set up: leave the one-to-one call and connect to everyone in the new one.
+        hangupOneToOne();
+        stopPlayback();
+        enter(session, 'joining');
+        const created = await connect(session);
+        if (!created) return false;
+        update((latest) => (latest ? { ...latest, phase: 'active', joinedAt: Date.now() } : latest));
+        return true;
+      } catch (error) {
+        if (ref.current?.session.callId === callId) fail(callId, error);
+        else toast.show(errorMessage(toApiError(error).code as LocalErrorCode), 'error');
+        return false;
+      } finally {
+        busy.current = false;
+      }
+    },
+    [adopt, connect, enter, fail, hangupOneToOne, toast, update, userId],
   );
 
   const decline = useCallback(() => {
@@ -370,7 +420,18 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
     };
     const onSignal = ({ callId, from, signal }: { callId: string; from: string; signal: Parameters<GroupCallEngine['handleSignal']>[1] }) => {
       if (ref.current?.session.callId !== callId) return;
-      void engine.current?.handleSignal(from, signal).catch(() => undefined);
+      if (!engine.current) {
+        pendingSignals.current.push({ callId, from, signal });
+        return;
+      }
+      void engine.current.handleSignal(from, signal).catch(() => undefined);
+    };
+    // The person I'm talking to added others: move across without ringing.
+    const onUpgrade = ({ fromCallId, session }: { fromCallId: string; session: GroupCallSession }) => {
+      const single = oneToOneRef.current;
+      if (!single || single.session.callId !== fromCallId || single.phase === 'ended') return;
+      hangupOneToOne();
+      void join(session, true);
     };
     const onMedia = ({ callId, userId: who, muted, cameraOff }: { callId: string; userId: string; muted: boolean; cameraOff: boolean }) =>
       patchMember(callId, who, { muted, cameraOff });
@@ -392,6 +453,7 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
     socket.on('gcall:left', onLeft);
     socket.on('gcall:signal', onSignal);
     socket.on('gcall:media', onMedia);
+    socket.on('gcall:upgrade', onUpgrade);
     socket.on('connect', onConnect);
     return () => {
       socket.off('gcall:incoming', onIncoming);
@@ -401,10 +463,11 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
       socket.off('gcall:left', onLeft);
       socket.off('gcall:signal', onSignal);
       socket.off('gcall:media', onMedia);
+      socket.off('gcall:upgrade', onUpgrade);
       socket.off('connect', onConnect);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enter, finish, patchMember, router, update, userId]);
+  }, [enter, finish, hangupOneToOne, join, patchMember, router, update, userId]);
 
   // Signing out ends any call.
   useEffect(() => {
@@ -417,8 +480,8 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
   }, [update, userId]);
 
   const value = useMemo(
-    () => ({ groupCall, running, start, join, decline, leave, toggleMute, toggleCamera, switchCamera, toggleSpeaker }),
-    [decline, groupCall, join, leave, running, start, switchCamera, toggleCamera, toggleMute, toggleSpeaker],
+    () => ({ groupCall, running, start, join, addPeople, decline, leave, toggleMute, toggleCamera, switchCamera, toggleSpeaker }),
+    [addPeople, decline, groupCall, join, leave, running, start, switchCamera, toggleCamera, toggleMute, toggleSpeaker],
   );
   return <GroupCallContext.Provider value={value}>{children}</GroupCallContext.Provider>;
 }

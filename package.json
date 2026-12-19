@@ -22,7 +22,9 @@
     "build:prod:ios": "eas build --profile production --platform ios",
     "build:prod:all": "eas build --profile production --platform all",
     "submit:android": "eas submit --profile production --platform android",
-    "submit:ios": "eas submit --profile production --platform ios"
+    "submit:ios": "eas submit --profile production --platform ios",
+    "update:preview": "APP_ENV=preview EXPO_PUBLIC_API_URL=https://chatwazobia-server.onrender.com eas update --channel preview --environment preview",
+    "update:production": "APP_ENV=production EXPO_PUBLIC_API_URL=https://chatwazobia-server.onrender.com eas update --channel production --environment production"
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",
