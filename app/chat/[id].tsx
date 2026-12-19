@@ -773,10 +773,6 @@ export default function ChatScreen() {
   );
 
   const onFloatingAction = (action: FloatingAction) => {
-    if (action === "contact") {
-      router.push({ pathname: "/chat/share-contact", params: { id: messagesArrayID } });
-      return;
-    }
     if (action === "camera") {
       void sendPhoto("camera");
       return;
@@ -981,7 +977,6 @@ export default function ChatScreen() {
     videoCall: t("chat.videoCall"),
     speaker: t("chat.recordHint"),
     camera: t("chat.sendPhoto"),
-    contact: t("chat.shareContact"),
     open: t("chat.openMenu"),
     close: t("chat.closeMenu"),
   };
@@ -1594,6 +1589,17 @@ export default function ChatScreen() {
             on: false,
             run: openProfile,
           },
+          ...(peerDeleted
+            ? []
+            : [
+                {
+                  key: "contact",
+                  Icon: Contact,
+                  label: t("chat.shareContact"),
+                  on: false,
+                  run: () => router.push({ pathname: "/chat/share-contact", params: { id: messagesArrayID } }),
+                },
+              ]),
           {
             key: "prefs",
             Icon: SlidersHorizontal,

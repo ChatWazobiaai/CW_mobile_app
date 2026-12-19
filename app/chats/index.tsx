@@ -1,9 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
-import { Bell, BellOff, MessageSquarePlus, MessagesSquare, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, PinOff, Star, StarOff, Trash2, Video } from 'lucide-react-native';
+import { Ban, Bell, BellOff, EyeOff, Flag, LockKeyhole, MessageSquarePlus, MessagesSquare, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, PinOff, Star, StarOff, Trash2, Video } from 'lucide-react-native';
 import { SwipeRow, type SwipeAction } from '@/components/chat/SwipeRow';
 import { callLogTitle, formatCallDuration } from '@/components/chat/CallLogRow';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View, Platform } from 'react-native';
 
@@ -29,7 +29,9 @@ import { useDialog } from '@/providers/DialogProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { codeOf } from '@/store/helpers';
 import { colors } from '@/theme';
-import type { Conversation } from '@/types/shared';
+import type { Conversation, ConversationPeer } from '@/types/shared';
+import { ReportSheet, type ReportTarget } from '@/components/moderation/ReportSheet';
+import { blockUser, unblockUser, useBlocked } from '@/hooks/useModeration';
 import { messagePreview } from '@/utils/messages';
 import { formatListTime } from '@/utils/time';
 
@@ -37,6 +39,9 @@ const NONE: string[] = [];
 const NO_MUTES: Record<string, string> = {};
 /** Same limit the server keeps. */
 const MAX_PINNED = 5;
+
+/** Height of the Hidden chats row that waits above the list. */
+const HIDDEN_ROW_HEIGHT = 56;
 
 export default function ChatsScreen() {
   const { t } = useTranslation();
@@ -46,6 +51,8 @@ export default function ChatsScreen() {
   const { items, loaded, typing } = useAppSelector((state) => state.conversations);
   const [query, setQuery] = useState('');
   const dialog = useDialog();
+  const { isBlocked } = useBlocked();
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const toast = useToast();
   const pinned = useAppSelector((state) => state.user.user?.pinnedChats ?? NONE);
   const favourites = useAppSelector((state) => state.user.user?.favouriteChats ?? NONE);
@@ -117,6 +124,29 @@ export default function ChatsScreen() {
       ],
     });
   };
+  const hideChat = (item: Conversation) => {
+    // Off the list straight away; the chat and its messages stay, and come back with a new message.
+    dispatch(conversationRemoved(item.messagesArrayID));
+    toast.show(t('chats.hidden', { name: item.peer.name }), 'info');
+    void api
+      .hideChat(item.messagesArrayID)
+      .then((user) => dispatch(setUser(user)))
+      .catch((error: unknown) => {
+        toast.showError(codeOf(error));
+        void dispatch(fetchConversations());
+      });
+  };
+  const confirmBlock = (peer: ConversationPeer) =>
+    dialog.confirm({
+      title: t('block.confirmTitle', { name: peer.name }),
+      message: t('block.confirmMessage'),
+      confirmLabel: t('block.blockShort'),
+      onConfirm: () =>
+        void blockUser(peer)
+          .then(() => toast.show(t('block.blocked', { name: peer.name }), 'success'))
+          .catch((error: unknown) => toast.showError(codeOf(error))),
+    });
+
   const confirmDelete = (item: Conversation) =>
     dialog.confirm({
       title: t('chats.deleteTitle'),
@@ -147,6 +177,33 @@ export default function ChatsScreen() {
     }, [dispatch]),
   );
 
+  const hasPhrase = useAppSelector((state) => state.user.user?.hasHiddenPhrase ?? false);
+  const hiddenCount = useAppSelector((state) => state.user.user?.hiddenChatCount ?? 0);
+  const listRef = useRef<FlatList<Conversation>>(null);
+  const tuckedAway = useRef(false);
+  // However short the list, it can always scroll the Hidden chats row out of sight.
+  const [listHeight, setListHeight] = useState(0);
+  const hiddenRow =
+    hiddenCount > 0 || hasPhrase ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('hidden.title')}
+        onPress={() => router.push('/chats/hidden')}
+        style={({ pressed }) => [styles.hiddenRow, { opacity: pressed ? 0.7 : 1 }]}
+      >
+        <View style={styles.hiddenIcon}>{hasPhrase ? <LockKeyhole size={18} color={colors.white} /> : <EyeOff size={18} color={colors.white} />}</View>
+        <MediumText fontSize={15} style={styles.flex1}>
+          {t('hidden.title')}
+        </MediumText>
+        {/* With a phrase set, not even the count gives them away. */}
+        {!hasPhrase && hiddenCount > 0 ? (
+          <RegularText fontSize={13} color={colors.gray}>
+            {hiddenCount}
+          </RegularText>
+        ) : null}
+      </Pressable>
+    ) : null;
+
   const open = (conversation: Conversation) =>
     router.push({ pathname: '/chat/[id]', params: { id: conversation.messagesArrayID } });
 
@@ -158,14 +215,24 @@ export default function ChatsScreen() {
     const isPinned = pinned.includes(id);
     const isFavourite = favourites.includes(id);
     const muted = isMuted(id);
-    // Swipe right: pin and favourite. Swipe left: mute and delete.
+    // Swipe right: pin, favourite and hide. Swipe left: mute, block, report and delete.
+    const person = item.group || item.peer.deleted ? null : item.peer;
     const leftActions: SwipeAction[] = [
       { key: 'pin', label: t(isPinned ? 'chats.unpin' : 'chats.pin'), icon: isPinned ? PinOff : Pin, onPress: () => togglePin(id) },
       { key: 'fav', label: t(isFavourite ? 'chats.unfavourite' : 'chats.favourite'), icon: isFavourite ? StarOff : Star, onPress: () => toggleFavourite(id) },
+      { key: 'hide', label: t('chats.hide'), icon: EyeOff, onPress: () => hideChat(item) },
     ];
     const rightActions: SwipeAction[] = [
       { key: 'mute', label: t(muted ? 'chats.unmute' : 'chats.mute'), icon: muted ? Bell : BellOff, onPress: () => chooseMute(item) },
-      { key: 'delete', label: t('chats.delete'), icon: Trash2, tone: 'danger', onPress: () => confirmDelete(item) },
+      ...(person
+        ? [
+            isBlocked(person._id)
+              ? { key: 'unblock', label: t('block.unblockShort'), icon: Ban, onPress: () => void unblockUser(person._id).catch((error: unknown) => toast.showError(codeOf(error))) }
+              : { key: 'block', label: t('block.blockShort'), icon: Ban, onPress: () => confirmBlock(person) },
+            { key: 'report', label: t('chats.report'), icon: Flag, onPress: () => setReporting({ userId: person._id, name: person.name }) },
+          ]
+        : []),
+      { key: 'delete', label: t('chats.delete'), icon: Trash2, tone: 'danger' as const, onPress: () => confirmDelete(item) },
     ];
     return (
       <SwipeRow
@@ -266,7 +333,16 @@ export default function ChatsScreen() {
         </View>
       ) : null}
       <FlatList
+        ref={listRef}
         data={shown}
+        // The Hidden chats row sits above the first chat, out of sight until you scroll down past the top.
+        ListHeaderComponent={hiddenRow ?? undefined}
+        onLayout={(event) => setListHeight(event.nativeEvent.layout.height)}
+        onContentSizeChange={() => {
+          if (!hiddenRow || tuckedAway.current || listHeight === 0) return;
+          tuckedAway.current = true;
+          listRef.current?.scrollToOffset({ offset: HIDDEN_ROW_HEIGHT, animated: false });
+        }}
         keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => item.messagesArrayID}
         renderItem={renderItem}
@@ -276,7 +352,7 @@ export default function ChatsScreen() {
         windowSize={11}
         removeClippedSubviews={Platform.OS === 'android'}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, hiddenRow && listHeight > 0 ? { minHeight: listHeight + HIDDEN_ROW_HEIGHT } : null]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -301,11 +377,15 @@ export default function ChatsScreen() {
           )
         }
       />
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  hiddenRow: { height: HIDDEN_ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4 },
+  hiddenIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  flex1: { flex: 1 },
   deletedTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
   list: { flexGrow: 1, paddingBottom: 24 },
   search: { marginBottom: 8, gap: 10 },

@@ -11,10 +11,25 @@ export interface SwipeAction {
   icon: LucideIcon;
   /** danger: red, for Delete. */
   tone?: 'danger';
+  /** Background of its circle; by default each kind of action has its own (see ACTION_COLORS). */
+  color?: string;
   onPress: () => void;
 }
 
-const ACTION_WIDTH = 78;
+const ACTION_WIDTH = 80;
+
+/** Each kind of action has its own colour, so they read apart at a glance. */
+const ACTION_COLORS: Record<string, string> = {
+  pin: '#2F80ED',
+  fav: '#E0A100',
+  hide: '#6E6E73',
+  mute: '#7B61FF',
+  block: '#F2711C',
+  unblock: '#F2711C',
+  report: '#C2185B',
+  delete: '#E5383B',
+};
+const DEFAULT_ACTION_COLOR = '#3A3A3C';
 /** How far a finger must move sideways before the row takes the gesture from the list's scroll. */
 const SLOP = 12;
 
@@ -85,11 +100,19 @@ export function SwipeRow({
     action.onPress();
   };
 
+  // Only the side being uncovered shows: with several buttons a side, the row slides far enough to
+  // uncover the other side's buttons too, and the two sets would overlap.
+  const leftShown = offset.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
+  const rightShown = offset.interpolate({ inputRange: [-1, 0], outputRange: [1, 0], extrapolate: 'clamp' });
+
   const renderActions = (actions: SwipeAction[], side: 'left' | 'right') => (
-    <View style={[styles.actions, side === 'left' ? styles.actionsLeft : styles.actionsRight]}>
+    <Animated.View
+      pointerEvents="box-none"
+      style={[styles.actions, side === 'left' ? styles.actionsLeft : styles.actionsRight, { opacity: side === 'left' ? leftShown : rightShown }]}
+    >
       {actions.map((action) => {
         const Icon = action.icon;
-        const danger = action.tone === 'danger';
+        const background = action.color ?? ACTION_COLORS[action.key] ?? (action.tone === 'danger' ? ACTION_COLORS.delete : DEFAULT_ACTION_COLOR);
         return (
           <Pressable
             key={action.key}
@@ -98,16 +121,16 @@ export function SwipeRow({
             onPress={() => run(action)}
             style={({ pressed }) => [styles.action, { opacity: pressed ? 0.7 : 1 }]}
           >
-            <View style={[styles.actionIcon, danger ? styles.dangerIcon : null]}>
-              <Icon size={20} color={danger ? colors.pureWhite : colors.black} />
+            <View style={[styles.actionIcon, { backgroundColor: background }]}>
+              <Icon size={20} color={colors.pureWhite} />
             </View>
-            <MediumText fontSize={12} color={colors.white} numberOfLines={1}>
+            <MediumText fontSize={11} color={colors.white} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={styles.actionLabel}>
               {action.label}
             </MediumText>
           </Pressable>
         );
       })}
-    </View>
+    </Animated.View>
   );
 
   return (
@@ -129,5 +152,5 @@ const styles = StyleSheet.create({
   actionsRight: { justifyContent: 'flex-end' },
   action: { width: ACTION_WIDTH, alignItems: 'center', justifyContent: 'center', gap: 6 },
   actionIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center' },
-  dangerIcon: { backgroundColor: '#E5383B' },
+  actionLabel: { width: ACTION_WIDTH - 8, textAlign: 'center' },
 });

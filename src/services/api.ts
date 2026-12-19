@@ -174,6 +174,17 @@ export const api = {
   muteChat: (messagesArrayID: string, until: string | null) =>
     request<{ user: User }>({ method: 'PUT', url: `/api/messages/chats/${messagesArrayID}/mute`, data: { until } }).then((data) => data.user),
   /** Deletes a chat for me only. */
+  /** My hidden chats; the secret phrase is needed when one is set. */
+  hiddenChats: (phrase?: string) =>
+    request<{ conversations: Conversation[] }>({ method: 'POST', url: '/api/messages/chats/hidden', data: phrase ? { phrase } : {} }).then((data) => data.conversations),
+  unhideChat: (messagesArrayID: string) =>
+    request<{ user: User }>({ method: 'DELETE', url: `/api/messages/chats/${messagesArrayID}/hide` }).then((data) => data.user),
+  /** Sets, changes or (null) removes the secret phrase; changing or removing needs the current one. */
+  setHiddenPhrase: (phrase: string | null, current?: string) =>
+    request<{ user: User }>({ method: 'PUT', url: '/api/messages/hidden-phrase', data: { phrase, ...(current ? { current } : {}) } }).then((data) => data.user),
+  /** Takes a chat off my list; its messages stay. */
+  hideChat: (messagesArrayID: string) =>
+    request<{ user: User }>({ method: 'PUT', url: `/api/messages/chats/${messagesArrayID}/hide` }).then((data) => data.user),
   deleteChat: (messagesArrayID: string) =>
     request<{ user: User }>({ method: 'DELETE', url: `/api/messages/chats/${messagesArrayID}` }).then((data) => data.user),
   updateProfile: (changes: ProfileUpdate) =>

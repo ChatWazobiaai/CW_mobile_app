@@ -1,4 +1,4 @@
-import { Camera, ChevronUp, Lock, Mic, Phone, Video, Volume2, type LucideIcon, Contact } from 'lucide-react-native';
+import { Camera, ChevronUp, Lock, Mic, Phone, Video, Volume2, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BlurView } from 'expo-blur';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
@@ -6,7 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { colors } from '@/theme';
 
-export type FloatingAction = 'voiceCall' | 'videoCall' | 'speaker' | 'camera' | 'contact';
+export type FloatingAction = 'voiceCall' | 'videoCall' | 'speaker' | 'camera';
 
 /** Frosted, see-through look for switches that are off. */
 const GLASS_FILL = 'rgba(255,255,255,0.12)';
@@ -56,7 +56,6 @@ const CHAT_ITEMS: FloatingItem<FloatingAction>[] = [
   { action: 'videoCall', icon: Video },
   { action: 'speaker', icon: Volume2 },
   { action: 'camera', icon: Camera },
-  { action: 'contact', icon: Contact },
 ];
 
 /** Red for ending a call, so it reads at a glance. */
