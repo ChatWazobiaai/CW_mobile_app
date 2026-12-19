@@ -23,11 +23,16 @@
         "UIBackgroundModes": [
           "audio",
           "voip",
+          "remote-notification",
+          "audio",
+          "voip",
           "remote-notification"
         ]
       },
       "bitcode": false,
       "associatedDomains": [
+        "applinks:www.chatwazobiaai.com",
+        "applinks:chatwazobiaai.com",
         "applinks:www.chatwazobiaai.com",
         "applinks:chatwazobiaai.com"
       ]
@@ -56,9 +61,87 @@
         "android.permission.WAKE_LOCK",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
-        "android.permission.USE_FULL_SCREEN_INTENT"
+        "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.NFC",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.READ_CONTACTS",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.INTERNET",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WAKE_LOCK",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.NFC"
       ],
       "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "www.chatwazobiaai.com",
+              "pathPrefix": "/chat/"
+            },
+            {
+              "scheme": "https",
+              "host": "www.chatwazobiaai.com",
+              "pathPrefix": "/user/"
+            },
+            {
+              "scheme": "https",
+              "host": "www.chatwazobiaai.com",
+              "pathPrefix": "/games"
+            },
+            {
+              "scheme": "https",
+              "host": "www.chatwazobiaai.com",
+              "pathPrefix": "/open"
+            },
+            {
+              "scheme": "https",
+              "host": "chatwazobiaai.com",
+              "pathPrefix": "/chat/"
+            },
+            {
+              "scheme": "https",
+              "host": "chatwazobiaai.com",
+              "pathPrefix": "/user/"
+            },
+            {
+              "scheme": "https",
+              "host": "chatwazobiaai.com",
+              "pathPrefix": "/games"
+            },
+            {
+              "scheme": "https",
+              "host": "chatwazobiaai.com",
+              "pathPrefix": "/open"
+            },
+            {
+              "scheme": "https",
+              "host": "www.chatwazobiaai.com",
+              "pathPrefix": "/p/"
+            },
+            {
+              "scheme": "https",
+              "host": "chatwazobiaai.com",
+              "pathPrefix": "/p/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        },
         {
           "action": "VIEW",
           "autoVerify": true,
@@ -190,7 +273,8 @@
       ]
     ],
     "experiments": {
-      "typedRoutes": false
+      "typedRoutes": false,
+      "reactCompiler": true
     },
     "extra": {
       "router": {
@@ -202,6 +286,12 @@
         "projectId": "d322e30c-0886-4d4f-89c8-a915779f3432"
       }
     },
-    "owner": "ikenna_ibeneme"
+    "owner": "ikenna_ibeneme",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d322e30c-0886-4d4f-89c8-a915779f3432"
+    }
   }
 }

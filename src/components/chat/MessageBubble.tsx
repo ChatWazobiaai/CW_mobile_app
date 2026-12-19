@@ -129,7 +129,8 @@ function MessageBubbleBase({
   const shownText = showingTranslation ? (translation ?? '') : original;
   // Preview the first link of the original text (translations may change the address).
   const firstLink = message.type === 'text' && !message.gameInvite ? (linksIn(message.text)[0] ?? null) : null;
-  const canTranslate = translationLanguage !== null && !message.credits && !message.profileCard && original.trim().length > 0 && message.status !== 'pending';
+  // Only the people a voice note was sent to can translate it; its sender just sees the words.
+  const canTranslate = !(mine && message.type === 'voice') && translationLanguage !== null && !message.credits && !message.profileCard && original.trim().length > 0 && message.status !== 'pending';
   const transcription = message.transcription;
   const isMedia = (message.type === 'image' || message.type === 'video') && !message.viewOnce;
   const [showTimes, setShowTimes] = useState(false);

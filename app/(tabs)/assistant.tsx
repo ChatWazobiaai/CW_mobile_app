@@ -56,17 +56,19 @@ function ListenButton({ id, persona, label }: { id: string; persona: SabiPersona
 
   const listen = async () => {
     if (preparing) return;
+    if (url) {
+      await togglePlayback(key, url).catch(() => undefined);
+      return;
+    }
+    setPreparing(true);
     try {
-      if (url) return void (await togglePlayback(key, url));
-      setPreparing(true);
       const fresh = await api.sabiSpeech(persona, id);
       setUrl(fresh);
       await togglePlayback(key, fresh);
     } catch (error) {
       toast.showError(toApiError(error).code);
-    } finally {
-      setPreparing(false);
     }
+    setPreparing(false);
   };
 
   const at = (x: number) => (width > 0 ? Math.min(1, Math.max(0, x / width)) : 0);
@@ -154,7 +156,9 @@ export default function AssistantScreen() {
   const [thinkingIn, setThinkingIn] = useState<string | null>(null);
   const thinking = thinkingIn !== null && thinkingIn === activeId;
   const activeRef = useRef<string | null>(null);
-  activeRef.current = activeId;
+  useEffect(() => {
+    activeRef.current = activeId;
+  }, [activeId]);
   const [draft, setDraft] = useState('');
   const [picked, setPicked] = useState<PickedMedia[]>([]);
   const [replyLanguage, setReplyLanguage] = useState<string | null>(null);
@@ -242,9 +246,8 @@ export default function AssistantScreen() {
         if (activeRef.current === threadId) setMessages(history);
       } catch (error) {
         toast.showError(toApiError(error).code);
-      } finally {
-        if (activeRef.current === threadId) setLoading(false);
       }
+      if (activeRef.current === threadId) setLoading(false);
     },
     [toast],
   );
@@ -369,9 +372,8 @@ export default function AssistantScreen() {
         setPicked(media);
       }
       toast.showError(toApiError(error).code);
-    } finally {
-      setThinkingIn(null);
     }
+    setThinkingIn(null);
   };
 
   const confirmClear = () => {

@@ -1,6 +1,6 @@
 import { X } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Image, Modal, StyleSheet, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CachedImage, IconButton, MediumText } from '@/components/ui';
@@ -70,9 +70,25 @@ export function MediaViewer({ media, onClose }: { media: ViewerMedia | null; onC
             </MediumText>
           </View>
         ) : null}
-        <IconButton label={t('common.close')} onPress={onClose} style={[styles.close, { top: insets.top + 12 }]}>
-          <X size={20} color={colors.white} />
-        </IconButton>
+        {media?.once ? (
+          // A view-once photo closes for good, so its close button is red and spelled out.
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
+            hitSlop={8}
+            onPress={onClose}
+            style={({ pressed }) => [styles.close, styles.onceClose, { top: insets.top + 12, opacity: pressed ? 0.8 : 1 }]}
+          >
+            <X size={18} color={colors.pureWhite} strokeWidth={2.6} />
+            <MediumText fontSize={14} color={colors.pureWhite}>
+              {t('common.close')}
+            </MediumText>
+          </Pressable>
+        ) : (
+          <IconButton label={t('common.close')} onPress={onClose} style={[styles.close, { top: insets.top + 12 }]}>
+            <X size={20} color={colors.white} />
+          </IconButton>
+        )}
       </View>
     </Modal>
   );
@@ -87,6 +103,7 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: '#000000F2', justifyContent: 'center' },
   media: { width: '100%', height: '100%' },
   close: { position: 'absolute', right: 16 },
+  onceClose: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#E5383B', borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10 },
   unsupported: { paddingHorizontal: 32 },
   onceTag: { position: 'absolute', left: 16, backgroundColor: colors.pureWhite, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
 });

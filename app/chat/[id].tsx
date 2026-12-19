@@ -132,6 +132,11 @@ function sourceText(message: Message): string {
   return message.text;
 }
 
+/** The read-aloud audio of a translation in the chosen Sabi's voice, if it was made already. */
+function voiceUrlOf(message: Message, language: string, voice: "aunty" | "uncle"): string | undefined {
+  return message.translations[language]?.voices?.[voice];
+}
+
 export default function ChatScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -322,13 +327,12 @@ export default function ChatScreen() {
         dispatch(messageReceived(updated));
       } catch (error) {
         if (!silent) toast.showError(toApiError(error).code);
-      } finally {
-        setTranslating((current) => {
-          const next = { ...current };
-          delete next[message.messageId];
-          return next;
-        });
       }
+      setTranslating((current) => {
+        const next = { ...current };
+        delete next[message.messageId];
+        return next;
+      });
     },
     [dispatch, targetLanguage, toast],
   );
@@ -386,7 +390,7 @@ export default function ChatScreen() {
     async (message: Message) => {
       const key = `${message.messageId}:speech`;
       const language = overrides[message.messageId] ?? targetLanguage;
-      const ready = message.translations[language]?.voices?.[readAloudVoice];
+      const ready = voiceUrlOf(message, language, readAloudVoice);
       if (ready) {
         await togglePlayback(key, ready);
         return;
@@ -395,13 +399,12 @@ export default function ChatScreen() {
       try {
         const updated = await api.speakMessage(message.messageId, language);
         dispatch(messageReceived(updated));
-        const url = updated.translations[language]?.voices?.[readAloudVoice];
+        const url = voiceUrlOf(updated, language, readAloudVoice);
         if (url) await togglePlayback(key, url);
       } catch (error) {
         toast.showError(toApiError(error).code);
-      } finally {
-        setPreparingAudio(null);
       }
+      setPreparingAudio(null);
     },
     [dispatch, overrides, readAloudVoice, targetLanguage, toast],
   );
@@ -461,9 +464,8 @@ export default function ChatScreen() {
         setDraft("");
       } catch (error) {
         toast.showError(toApiError(error).code);
-      } finally {
-        setSavingEdit(false);
       }
+      setSavingEdit(false);
       return;
     }
     setDraft("");
@@ -568,12 +570,14 @@ export default function ChatScreen() {
   const sendRecording = async () => {
     if (!receiverId || sendingVoice) return;
     setSendingVoice(true);
-    try {
-      const note = await recorder.finish();
-      if (!note) {
-        toast.show(t("chat.tooShort"), "warning");
-        return;
-      }
+    // A recorder that fails to stop counts as nothing recorded.
+    const note = await recorder.finish().catch(() => null);
+    setSendingVoice(false);
+    if (!note) {
+      toast.show(t("chat.tooShort"), "warning");
+      return;
+    }
+    {
       void deliver(
         sendMessage({
           messagesArrayID,
@@ -586,8 +590,6 @@ export default function ChatScreen() {
           waveform: note.waveform,
         }),
       );
-    } finally {
-      setSendingVoice(false);
     }
   };
 
