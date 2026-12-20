@@ -579,6 +579,7 @@ function DeletedRow({ message, mine, onRecall }: { message: Message; mine: boole
   const [now, setNow] = useState(() => Date.now());
   const until = message.recallUntil ? new Date(message.recallUntil).getTime() : 0;
   const canRecall = mine && Boolean(onRecall) && until > now;
+  const original = message.deletedOriginal;
   // The button goes away by itself when the hour runs out.
   useEffect(() => {
     if (!canRecall) return;
@@ -596,6 +597,26 @@ function DeletedRow({ message, mine, onRecall }: { message: Message; mine: boole
           {formatClock(message.createdAt)}
         </RegularText>
       </View>
+      {original && (original.text || original.media) ? (
+        // Only accounts allowed to read deleted messages get these; the other person sees just the line above.
+        <View style={[styles.original, mine ? styles.deletedMine : null]}>
+          <MediumText fontSize={12} color={colors.gray}>
+            {t('chat.deletedOriginal')}
+          </MediumText>
+          {original.media?.url && /^image\//.test(original.media.mimeType) ? (
+            <CachedImage uri={original.media.url} style={styles.originalImage} resizeMode="cover" />
+          ) : original.media ? (
+            <RegularText fontSize={14} color={colors.white}>
+              {t('chat.deletedFile')}
+            </RegularText>
+          ) : null}
+          {original.text ? (
+            <RegularText fontSize={15} color={colors.white} selectable>
+              {original.text}
+            </RegularText>
+          ) : null}
+        </View>
+      ) : null}
       {canRecall ? (
         <Pressable
           accessibilityRole="button"
@@ -783,6 +804,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   deletedMine: { alignSelf: 'flex-end' },
+  original: {
+    alignSelf: 'flex-start',
+    maxWidth: '80%',
+    marginTop: 4,
+    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+  },
+  originalImage: { width: 200, height: 200, borderRadius: radius.md },
   recall: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -415,6 +415,8 @@ export const ha: Translations = {
     contactPreview: "Lambar sadarwa: {{name}}",
     youDeleted: "Ka goge wannan saƙon",
     wasDeleted: "An goge wannan saƙon",
+    deletedOriginal: "Abin da ya ce",
+    deletedFile: "Fayil",
     editResend: "Gyara ka sake aikawa",
     recalled: "Saƙonka ya dawo cikin akwati. Gyara shi ka aika.",
     forwardEmpty: "Babu wani da za a tura wa tukuna. Fara hira, ko ka ba da izinin lambobin sadarwa.",

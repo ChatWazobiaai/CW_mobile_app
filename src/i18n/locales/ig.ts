@@ -415,6 +415,8 @@ export const ig: Translations = {
     contactPreview: "Kọntaktị: {{name}}",
     youDeleted: "Ị hichapụrụ ozi a",
     wasDeleted: "E hichapụrụ ozi a",
+    deletedOriginal: "Ihe o kwuru",
+    deletedFile: "Faịlụ",
     editResend: "Dezie ma ziga ọzọ",
     recalled: "Ozi gị alaghachila n'igbe. Dezie ya wee ziga.",
     forwardEmpty: "Onweghị onye ọzọ ị ga-eziga ya ka. Malite mkparịta ụka, ma ọ bụ kwe ka a hụ kọntaktị.",

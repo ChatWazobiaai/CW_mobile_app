@@ -413,6 +413,8 @@ export const en = {
     contactPreview: 'Contact: {{name}}',
     youDeleted: 'You deleted this message',
     wasDeleted: 'This message was deleted',
+    deletedOriginal: "What it said",
+    deletedFile: "A file",
     editResend: 'Edit and resend',
     recalled: 'Your message is back in the box. Edit it and send.',
     forwardEmpty: 'No one else to forward to yet. Start a chat, or allow contacts to see people you know.',

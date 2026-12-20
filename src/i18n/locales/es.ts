@@ -415,6 +415,8 @@ export const es: Translations = {
     contactPreview: 'Contacto: {{name}}',
     youDeleted: 'Eliminaste este mensaje',
     wasDeleted: 'Este mensaje fue eliminado',
+    deletedOriginal: "Lo que decía",
+    deletedFile: "Un archivo",
     editResend: 'Editar y reenviar',
     recalled: 'Tu mensaje volvió al cuadro. Edítalo y envíalo.',
     forwardEmpty: 'Aún no hay nadie más a quien reenviar. Inicia un chat o permite el acceso a los contactos.',

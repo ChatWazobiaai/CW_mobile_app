@@ -415,6 +415,8 @@ export const pcm: Translations = {
     contactPreview: "Contact: {{name}}",
     youDeleted: "You delete dis message",
     wasDeleted: "Dem don delete dis message",
+    deletedOriginal: "Wetin e talk",
+    deletedFile: "One file",
     editResend: "Edit and send am again",
     recalled: "Your message don come back for di box. Edit am and send.",
     forwardEmpty: "No other person to forward am to yet. Start chat, or allow contacts make you see people wey you know.",

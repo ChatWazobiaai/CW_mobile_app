@@ -415,6 +415,8 @@ export const yo: Translations = {
     contactPreview: "Olùbásọ̀rọ̀: {{name}}",
     youDeleted: "O pa ìfiránṣẹ́ yìí rẹ́",
     wasDeleted: "A ti pa ìfiránṣẹ́ yìí rẹ́",
+    deletedOriginal: "Ohun tí ó sọ",
+    deletedFile: "Fáìlì kan",
     editResend: "Ṣàtúnṣe kí o tún fi ránṣẹ́",
     recalled: "Ìfiránṣẹ́ rẹ ti padà sínú àpótí. Ṣàtúnṣe rẹ̀ kí o fi ránṣẹ́.",
     forwardEmpty: "Kò sí ẹlòmíràn láti fi ránṣẹ́ sí síbẹ̀. Bẹ̀rẹ̀ ìjíròrò, tàbí gba àwọn olùbásọ̀rọ̀ láàyè.",
