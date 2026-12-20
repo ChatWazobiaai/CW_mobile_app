@@ -33,8 +33,8 @@ const initialState: UserState = { status: 'loading', user: null, updating: false
 
 /** Restores the saved session at launch, then refreshes the profile in the background. */
 export const bootstrapSession = createAsyncThunk<User | null>('user/bootstrap', async (_, { dispatch }) => {
-  await restoreLanguage();
-  const [tokens, cached] = await Promise.all([loadTokens(), loadUser()]);
+  // Read together: the language, the sign-in and the saved profile don't depend on each other.
+  const [, tokens, cached] = await Promise.all([restoreLanguage(), loadTokens(), loadUser()]);
   if (!tokens || !cached) return null;
   void api
     .me()

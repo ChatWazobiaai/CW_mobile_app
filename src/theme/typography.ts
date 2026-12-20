@@ -1,13 +1,12 @@
+/**
+ * Only the weights the app draws with are loaded, so startup waits for four fonts instead of nine.
+ * The rarer weights below map to the nearest of these.
+ */
 export const fontFiles = {
-  'Lufga-Thin': require('../../assets/fonts/LufgaThin.ttf'),
-  'Lufga-ExtraLight': require('../../assets/fonts/LufgaExtraLight.ttf'),
-  'Lufga-Light': require('../../assets/fonts/LufgaLight.ttf'),
   'Lufga-Regular': require('../../assets/fonts/LufgaRegular.ttf'),
   'Lufga-Medium': require('../../assets/fonts/LufgaMedium.ttf'),
   'Lufga-SemiBold': require('../../assets/fonts/LufgaSemiBold.ttf'),
   'Lufga-Bold': require('../../assets/fonts/LufgaBold.ttf'),
-  'Lufga-ExtraBold': require('../../assets/fonts/LufgaExtraBold.ttf'),
-  'Lufga-Black': require('../../assets/fonts/LufgaBlack.ttf'),
 } as const;
 
 export type FontWeightName =
@@ -22,13 +21,13 @@ export type FontWeightName =
   | 'black';
 
 export const fontFamily: Record<FontWeightName, keyof typeof fontFiles> = {
-  thin: 'Lufga-Thin',
-  extraLight: 'Lufga-ExtraLight',
-  light: 'Lufga-Light',
+  thin: 'Lufga-Regular',
+  extraLight: 'Lufga-Regular',
+  light: 'Lufga-Regular',
   regular: 'Lufga-Regular',
   medium: 'Lufga-Medium',
   semiBold: 'Lufga-SemiBold',
   bold: 'Lufga-Bold',
-  extraBold: 'Lufga-ExtraBold',
-  black: 'Lufga-Black',
+  extraBold: 'Lufga-Bold',
+  black: 'Lufga-Bold',
 };

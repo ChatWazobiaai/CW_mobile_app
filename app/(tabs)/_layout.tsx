@@ -7,7 +7,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       tabBar={(props) => <PillTabBar {...props} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.black } }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.black }, freezeOnBlur: true }}
     >
       <Tabs.Screen name="index" />
       <Tabs.Screen name="settings" />

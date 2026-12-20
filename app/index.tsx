@@ -1,5 +1,5 @@
 import { useRouter } from '@/hooks/useRouter';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/ui';
@@ -7,28 +7,21 @@ import { Brand } from '@/components/ui/Splash';
 import { useAppSelector } from '@/store/hooks';
 
 const background = require('../assets/images/welcome.png');
-const MIN_SPLASH_MS = 300;
 
-/** Dark splash. Shown while the saved session is restored, only long enough to avoid a flash. */
+/** Dark splash. Shown only while the saved session is read from the phone. */
 export default function SplashRoute() {
   const router = useRouter();
   const status = useAppSelector((state) => state.user.status);
   const hasName = useAppSelector((state) => Boolean(state.user.user?.username?.trim()));
   const hasEmail = useAppSelector((state) => Boolean(state.user.user?.email));
-  const [elapsed, setElapsed] = useState(false);
-
+  // No extra wait: the app moves on the moment the saved session is read.
   useEffect(() => {
-    const timer = setTimeout(() => setElapsed(true), MIN_SPLASH_MS);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!elapsed || status === 'loading') return;
+    if (status === 'loading') return;
     if (status === 'guest') router.replace('/welcome');
     else if (!hasName) router.replace('/username');
     else if (!hasEmail) router.replace('/email');
     else router.replace('/(tabs)');
-  }, [elapsed, hasEmail, hasName, router, status]);
+  }, [hasEmail, hasName, router, status]);
 
   return (
     <Screen background={background}>

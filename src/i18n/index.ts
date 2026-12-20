@@ -5,14 +5,7 @@ import { initReactI18next } from 'react-i18next';
 
 import type { AppLanguage, ErrorCode } from '@/types/shared';
 
-import { de } from './locales/de';
 import { en } from './locales/en';
-import { es } from './locales/es';
-import { fr } from './locales/fr';
-import { ha } from './locales/ha';
-import { ig } from './locales/ig';
-import { pcm } from './locales/pcm';
-import { yo } from './locales/yo';
 
 export const APP_LANGUAGES: readonly AppLanguage[] = ['en', 'yo', 'ig', 'ha', 'pcm', 'fr', 'es', 'de'];
 
@@ -49,18 +42,45 @@ function deviceLanguage(): AppLanguage {
   return 'en';
 }
 
+/**
+ * A built-in language's texts, read only when that language is first needed. English is always
+ * there (it is the fallback); the other seven are not parsed at startup, which makes launch faster.
+ */
+function builtInTexts(language: AppLanguage): object {
+  switch (language) {
+    case 'en':
+      return en;
+    case 'fr':
+      return require('./locales/fr').fr;
+    case 'es':
+      return require('./locales/es').es;
+    case 'de':
+      return require('./locales/de').de;
+    case 'yo':
+      return require('./locales/yo').yo;
+    case 'ig':
+      return require('./locales/ig').ig;
+    case 'ha':
+      return require('./locales/ha').ha;
+    case 'pcm':
+      return require('./locales/pcm').pcm;
+  }
+}
+
+/** Makes sure a built-in language's texts are loaded before switching to it. */
+function ensureBuiltIn(language: string): void {
+  if (!isAppLanguage(language) || i18n.hasResourceBundle(language, 'translation')) return;
+  i18n.addResourceBundle(language, 'translation', builtInTexts(language), true, true);
+}
+
+const startLanguage = deviceLanguage();
+
 void i18n.use(initReactI18next).init({
   resources: {
     en: { translation: en },
-    fr: { translation: fr },
-    es: { translation: es },
-    de: { translation: de },
-    yo: { translation: yo },
-    ig: { translation: ig },
-    ha: { translation: ha },
-    pcm: { translation: pcm },
+    ...(startLanguage === 'en' ? {} : { [startLanguage]: { translation: builtInTexts(startLanguage) } }),
   },
-  lng: deviceLanguage(),
+  lng: startLanguage,
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
   returnNull: false,
@@ -143,12 +163,16 @@ export async function restoreLanguage(): Promise<string> {
     }
     return currentLanguage();
   }
-  if (isAppLanguage(stored) && stored !== i18n.language) await i18n.changeLanguage(stored);
+  if (isAppLanguage(stored) && stored !== i18n.language) {
+    ensureBuiltIn(stored);
+    await i18n.changeLanguage(stored);
+  }
   return currentLanguage();
 }
 
 /** Switches the interface. An extra language must be loaded first (see loadExtraLanguage). */
 export async function setAppLanguage(language: string): Promise<void> {
+  ensureBuiltIn(language);
   await i18n.changeLanguage(language);
   await AsyncStorage.setItem(STORAGE_KEY, language);
 }

@@ -89,15 +89,17 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
         headerShown: false,
         contentStyle: { backgroundColor: colors.black },
         animation: 'slide_from_right',
+        // Screens underneath don't redraw on every socket update while hidden; they catch up on return.
+        freezeOnBlur: true,
       }}
     >
       <Stack.Screen name="index" options={{ animation: 'none' }} />
       <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
       <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-      <Stack.Screen name="call/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="call/[id]" options={{ animation: 'fade', gestureEnabled: false, freezeOnBlur: false }} />
       <Stack.Screen name="browser" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
       <Stack.Screen name="guide" options={{ animation: 'fade', gestureEnabled: false }} />
-      <Stack.Screen name="group-call" options={{ animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="group-call" options={{ animation: 'fade', gestureEnabled: false, freezeOnBlur: false }} />
     </Stack>
   );
 }
