@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Camera, ChevronDown, Flower2, Glasses, Images, Languages, LoaderCircle, Paperclip, Pause, PencilLine, Plus, Trash2, Volume2 } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Camera, Check, ChevronDown, Copy, Flower2, Glasses, Images, Languages, LoaderCircle, Paperclip, Pause, PencilLine, Plus, Sparkles, Trash2, Volume2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -15,6 +16,7 @@ import {
 } from 'react-native';
 
 import { AttachmentTile, type Tile } from '@/components/assistant/AttachmentTiles';
+import { SabiOrb } from '@/components/assistant/SabiOrb';
 import { TypingBubbles } from '@/components/assistant/TypingBubbles';
 import { Composer } from '@/components/chat/Composer';
 import { ImageViewer } from '@/components/chat/ImageViewer';
@@ -178,6 +180,43 @@ function ListenButton({ id, persona, label }: { id: string; persona: SabiPersona
           </RegularText>
         </>
       ) : null}
+    </View>
+  );
+}
+
+/** Copies a reply, and shows a tick for a moment. */
+function CopyButton({ text, label, doneLabel }: { text: string; label: string; doneLabel: string }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => setDone(false), 1500);
+    return () => clearTimeout(timer);
+  }, [done]);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={done ? doneLabel : label}
+      hitSlop={8}
+      onPress={() => void Clipboard.setStringAsync(text).then(() => setDone(true))}
+      style={({ pressed }) => [styles.action, pressed ? styles.pressed : null]}
+    >
+      {done ? <Check size={15} color={colors.white} /> : <Copy size={15} color={colors.white} />}
+    </Pressable>
+  );
+}
+
+/** Who is speaking, above each reply: the face, the name and a small AI mark. */
+function SabiByline({ source, name }: { source: number; name: string }) {
+  return (
+    <View style={styles.byline}>
+      <Image source={source} style={styles.bylineAvatar} />
+      <BoldText fontSize={14}>{name}</BoldText>
+      <View style={styles.aiBadge}>
+        <Sparkles size={10} color={colors.black} />
+        <BoldText fontSize={10} color={colors.black}>
+          AI
+        </BoldText>
+      </View>
     </View>
   );
 }
@@ -434,6 +473,8 @@ export default function AssistantScreen() {
     });
   };
 
+  const face = persona === 'uncle' ? uncleAvatar : avatar;
+  const name = persona === 'uncle' ? t('assistant.uncleTitle') : t('assistant.title');
   const suggestions =
     persona === 'uncle'
       ? [t('assistant.uncleSuggestion1'), t('assistant.uncleSuggestion2'), t('assistant.uncleSuggestion3')]
@@ -448,8 +489,8 @@ export default function AssistantScreen() {
           onPress={openPersonaMenu}
           style={({ pressed }) => [styles.identity, pressed ? styles.pressed : null]}
         >
-          <View>
-            <Image source={persona === 'uncle' ? uncleAvatar : avatar} style={styles.avatar} />
+          <View style={styles.headerOrb}>
+            <SabiOrb source={face} size={30} thinking={thinking} />
             {/* Each Sabi wears their own mark: Aunty's flower, Uncle's reading glasses. */}
             <View style={[styles.personaMark, persona === 'uncle' ? styles.personaMarkUncle : null]}>
               {persona === 'uncle' ? <Glasses size={11} color={colors.pureWhite} /> : <Flower2 size={11} color={colors.black} />}
@@ -541,11 +582,31 @@ export default function AssistantScreen() {
             onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
             ListEmptyComponent={
               <View style={styles.empty}>
-                <Image source={persona === 'uncle' ? uncleAvatar : avatar} style={styles.emptyAvatar} />
-                <BoldText fontSize={20} center>
+                <SabiOrb source={face} size={92} thinking={thinking} />
+                {/* Pick who you talk to, right where the conversation starts. */}
+                <View style={styles.personaSwitch} accessibilityRole="tablist">
+                  {(['aunty', 'uncle'] as const).map((option) => {
+                    const on = persona === option;
+                    return (
+                      <Pressable
+                        key={option}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: on }}
+                        onPress={() => choosePersona(option)}
+                        style={({ pressed }) => [styles.personaOption, on ? styles.personaOn : null, pressed ? styles.pressed : null]}
+                      >
+                        <Image source={option === 'uncle' ? uncleAvatar : avatar} style={styles.personaFace} />
+                        <MediumText fontSize={13} color={on ? colors.black : colors.white} numberOfLines={1}>
+                          {option === 'uncle' ? t('assistant.uncleTitle') : t('assistant.title')}
+                        </MediumText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <BoldText fontSize={22} center>
                   {t(persona === 'uncle' ? 'assistant.uncleEmptyTitle' : 'assistant.emptyTitle')}
                 </BoldText>
-                <RegularText fontSize={14} color={colors.gray} center>
+                <RegularText fontSize={14} color={colors.gray} center style={styles.emptyBody}>
                   {t('assistant.emptyBody')}
                 </RegularText>
                 <View style={styles.suggestions}>
@@ -554,9 +615,12 @@ export default function AssistantScreen() {
                       key={suggestion}
                       accessibilityRole="button"
                       onPress={() => void ask(suggestion)}
-                      style={styles.suggestion}
+                      style={({ pressed }) => [styles.suggestion, pressed ? styles.pressed : null]}
                     >
-                      <MediumText fontSize={14} color={colors.primary}>
+                      <View style={styles.suggestionIcon}>
+                        <Sparkles size={14} color={colors.white} />
+                      </View>
+                      <MediumText fontSize={14} color={colors.white} style={styles.flex}>
                         {suggestion}
                       </MediumText>
                     </Pressable>
@@ -564,12 +628,20 @@ export default function AssistantScreen() {
                 </View>
               </View>
             }
-            ListFooterComponent={thinking ? <TypingBubbles label={t(persona === 'uncle' ? 'assistant.uncleThinking' : 'assistant.thinking')} /> : undefined}
+            ListFooterComponent={
+              thinking ? (
+                <View style={styles.reply}>
+                  <SabiByline source={face} name={name} />
+                  <TypingBubbles label={t(persona === 'uncle' ? 'assistant.uncleThinking' : 'assistant.thinking')} />
+                </View>
+              ) : undefined
+            }
             renderItem={({ item }) => {
               const mine = item.role === 'user';
               const tiles = toTiles(item._id, item.attachments);
               return (
-                <View style={[styles.message, mine ? styles.mineAlign : styles.theirsAlign]}>
+                <View style={mine ? [styles.message, styles.mineAlign] : styles.reply}>
+                  {mine ? null : <SabiByline source={face} name={name} />}
                   {tiles.length > 0 ? (
                     <View style={[styles.tiles, mine ? styles.tilesMine : null]}>
                       {tiles.map((tile, index) => {
@@ -586,15 +658,24 @@ export default function AssistantScreen() {
                       })}
                     </View>
                   ) : null}
-                  {item.content ? (
-                    <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
-                      <MediumText fontSize={15} color={mine ? colors.black : colors.white} selectable>
+                  {item.content && mine ? (
+                    <View style={[styles.bubble, styles.mine]}>
+                      <MediumText fontSize={15} color={colors.white} selectable>
                         {item.content}
                       </MediumText>
                     </View>
                   ) : null}
+                  {/* Sabi answers in open text across the screen, like a page, not a bubble. */}
+                  {item.content && !mine ? (
+                    <RegularText fontSize={16} color={colors.white} selectable style={styles.replyText}>
+                      {item.content}
+                    </RegularText>
+                  ) : null}
                   {!mine && item.content && !item._id.startsWith('pending-') ? (
-                    <ListenButton id={item._id} persona={persona} label={t('assistant.listen')} />
+                    <View style={styles.actions}>
+                      <ListenButton id={item._id} persona={persona} label={t('assistant.listen')} />
+                      <CopyButton text={item.content} label={t('chat.copy')} doneLabel={t('chat.copied')} />
+                    </View>
                   ) : null}
                 </View>
               );
@@ -673,9 +754,22 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     minWidth: 0,
   },
-  avatar: { width: 40, height: 40, borderRadius: 20 },
+  headerOrb: { marginVertical: -6, marginLeft: -6 },
+  byline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  bylineAvatar: { width: 24, height: 24, borderRadius: 12 },
+  aiBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, height: 18, borderRadius: 9, backgroundColor: colors.pureWhite },
+  reply: { alignSelf: 'stretch', gap: 8, paddingVertical: 4 },
+  replyText: { lineHeight: 24 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  action: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  personaSwitch: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.pill, backgroundColor: colors.card, marginVertical: 6 },
+  personaOption: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 38, paddingLeft: 4, paddingRight: 14, borderRadius: 19 },
+  personaOn: { backgroundColor: colors.pureWhite },
+  personaFace: { width: 30, height: 30, borderRadius: 15 },
+  emptyBody: { maxWidth: 320 },
+  suggestionIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.cardStrong, alignItems: 'center', justifyContent: 'center' },
   shimmer: { flex: 1 },
-  listenRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6, alignSelf: 'stretch', maxWidth: 320 },
+  listenRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, maxWidth: 300 },
   seek: { flex: 1, height: 24, justifyContent: 'center' },
   seekTrack: { height: 4, borderRadius: 2, backgroundColor: colors.cardStrong, overflow: 'hidden' },
   seekFill: { height: 4, backgroundColor: colors.pureWhite },
@@ -691,11 +785,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  list: { flexGrow: 1, paddingVertical: 12, gap: 10 },
+  list: { flexGrow: 1, paddingVertical: 12, gap: 18 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 12 },
   emptyAvatar: { width: 84, height: 84, borderRadius: 42, marginBottom: 6 },
   suggestions: { alignSelf: 'stretch', gap: 8, marginTop: 14 },
-  suggestion: { backgroundColor: colors.primaryFaded, borderRadius: radius.lg, padding: 14 },
+  suggestion: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, borderRadius: radius.lg, padding: 12 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
   topicsBar: { flexGrow: 0, marginHorizontal: -16 },
   topics: { gap: 8, paddingHorizontal: 16, paddingBottom: 6, alignItems: 'center' },
@@ -732,14 +826,13 @@ const styles = StyleSheet.create({
   },
   languageText: { flexShrink: 1 },
   pressed: { opacity: 0.8 },
-  message: { maxWidth: '86%', gap: 6 },
+  message: { maxWidth: '82%', gap: 6 },
   mineAlign: { alignSelf: 'flex-end', alignItems: 'flex-end' },
   theirsAlign: { alignSelf: 'flex-start', alignItems: 'flex-start' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, maxWidth: 242 },
   tilesMine: { justifyContent: 'flex-end' },
-  bubble: { borderRadius: radius.xl, paddingHorizontal: 16, paddingVertical: 12 },
-  mine: { backgroundColor: colors.primary },
-  theirs: { backgroundColor: colors.card },
+  bubble: { borderRadius: radius.xl, borderBottomRightRadius: 6, paddingHorizontal: 16, paddingVertical: 11 },
+  mine: { backgroundColor: colors.cardStrong },
   composer: { paddingTop: 8, gap: 8 },
   tray: { gap: 8, paddingHorizontal: 2 },
   attach: { paddingRight: 10, paddingBottom: 15 },
