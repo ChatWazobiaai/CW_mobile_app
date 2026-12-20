@@ -7,9 +7,9 @@ import { Brand } from '@/components/ui/Splash';
 import { useAppSelector } from '@/store/hooks';
 
 const background = require('../assets/images/welcome.png');
-const MIN_SPLASH_MS = 1000;
+const MIN_SPLASH_MS = 300;
 
-/** Dark splash. Shown while the saved session is restored, for at least a second. */
+/** Dark splash. Shown while the saved session is restored, only long enough to avoid a flash. */
 export default function SplashRoute() {
   const router = useRouter();
   const status = useAppSelector((state) => state.user.status);
