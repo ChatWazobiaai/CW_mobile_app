@@ -3,6 +3,8 @@ import { useRouter } from '@/hooks/useRouter';
 import { Archive, MailPlus, Bell, BellOff, ChevronRight, Ellipsis, EyeOff, LockKeyhole, MessagesSquare, SquarePen, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, Star, Video } from 'lucide-react-native';
 import { ChatActionsSheet } from '@/components/chat/ChatActionsSheet';
 import { useGroupInvitations } from '@/hooks/useGroupInvitations';
+import { OfficialChatRow } from '@/components/official/OfficialChatRow';
+import { useOfficial } from '@/hooks/useOfficial';
 import { SwipeRow, type SwipeAction } from '@/components/chat/SwipeRow';
 import { callLogTitle, formatCallDuration } from '@/components/chat/CallLogRow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -268,6 +270,9 @@ export default function ChatsScreen() {
     ) : null;
 
   const invitations = useGroupInvitations();
+  const official = useOfficial();
+  // The official chat sits at the top of the plain list; a search hides it like any other row.
+  const officialRow = official.summary?.visible && !query.trim() && filter === 'all' ? <OfficialChatRow summary={official.summary} /> : null;
   const invitationsRow =
     invitations.items.length > 0 && !query.trim() ? (
       <Pressable
@@ -435,9 +440,10 @@ export default function ChatsScreen() {
         data={shown}
         // The Hidden chats row sits above the first chat, out of sight until you scroll down past the top.
         ListHeaderComponent={
-          hiddenRow || archivedRow || invitationsRow ? (
+          hiddenRow || archivedRow || invitationsRow || officialRow ? (
             <>
               {hiddenRow}
+              {officialRow}
               {invitationsRow}
               {archivedRow}
             </>

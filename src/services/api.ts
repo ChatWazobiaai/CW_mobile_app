@@ -42,8 +42,7 @@ import type {
   CreditTransfer,
   ProProfile,
   PublicProProfile,
-  UserLookup,
-} from '@/types/shared';
+  UserLookup, OfficialMessage, OfficialSettings, OfficialSummary } from '@/types/shared';
 
 import { API_URL } from './config';
 import { getAccessToken, getRefreshToken, saveSession } from './tokenStorage';
@@ -277,6 +276,14 @@ export const api = {
   markWarningsRead: () => request<unknown>({ method: 'POST', url: '/api/moderation/warnings/read' }),
 
   // Admin tools (admins only).
+  officialSummary: () => request<OfficialSummary>({ method: 'GET', url: '/api/official' }),
+  officialMessages: (before?: string) =>
+    request<{ messages: OfficialMessage[] }>({ method: 'GET', url: '/api/official/messages', params: before ? { before } : {} }).then((data) => data.messages),
+  officialRead: () => request<null>({ method: 'POST', url: '/api/official/read' }),
+  adminOfficial: () => request<OfficialSettings>({ method: 'GET', url: '/api/admin-app/official' }),
+  adminSaveOfficial: (body: { public?: boolean; testerIds?: string[] }) => request<OfficialSettings>({ method: 'PUT', url: '/api/admin-app/official', data: body }),
+  adminSendOfficial: (text: string) => request<{ message: OfficialMessage; reached: number }>({ method: 'POST', url: '/api/admin-app/official/messages', data: { text } }),
+  adminDeleteOfficial: (id: string) => request<null>({ method: 'DELETE', url: `/api/admin-app/official/messages/${id}` }),
   adminOverview: () => request<AdminOverview>({ method: 'GET', url: '/api/admin-app/overview' }),
   adminUsers: (q: string) => request<{ users: AdminPerson[] }>({ method: 'GET', url: '/api/admin-app/users', params: q ? { q } : {} }).then((data) => data.users),
   adminPush: (body: { title: string; body: string; route: AdminRoute; audience: 'all' | 'selected'; userIds?: string[] }) =>

@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
-import { CalendarClock, Flag, Megaphone, Send, Users } from 'lucide-react-native';
+import { BadgeCheck, CalendarClock, Flag, Megaphone, Send, Users } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -63,6 +63,7 @@ export default function AdminHome() {
 
         <SettingsGroup>
           <SettingsRow icon={<Send size={18} color={colors.primary} />} title={t('admin.sendPush')} hint={t('admin.sendPushHint')} onPress={() => router.push('/admin/push')} />
+          <SettingsRow icon={<BadgeCheck size={18} color={colors.primary} />} title={t('official.adminTitle')} hint={t('official.adminHint')} onPress={() => router.push('/admin/official')} />
           <SettingsRow icon={<CalendarClock size={18} color={colors.primary} />} title={t('admin.plan')} hint={t('admin.planHint')} onPress={() => router.push('/admin/plan')} />
           <SettingsRow
             icon={<Flag size={18} color={colors.primary} />}
