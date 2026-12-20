@@ -393,6 +393,7 @@ export const ig: Translations = {
     sent: "Ezigala",
     delivered: "Eruola",
     read: "Agụọla ya",
+    unread: "Agụbeghị",
     failed: "Ezighị ya. Pịa ka ị nwaa ọzọ.",
     reply: "Zaa",
     replyingTo: "Ị na-aza {{name}}",

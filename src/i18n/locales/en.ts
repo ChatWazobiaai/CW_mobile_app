@@ -391,6 +391,7 @@ export const en = {
     sent: 'Sent',
     delivered: 'Delivered',
     read: 'Read',
+    unread: "Unread",
     failed: 'Not sent. Tap to retry.',
     reply: 'Reply',
     replyingTo: 'Replying to {{name}}',

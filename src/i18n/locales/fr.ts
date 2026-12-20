@@ -393,6 +393,7 @@ export const fr: Translations = {
     sent: 'Envoyé',
     delivered: 'Distribué',
     read: 'Lu',
+    unread: "Non lu",
     failed: 'Non envoyé. Touchez pour réessayer.',
     reply: 'Répondre',
     replyingTo: 'Réponse à {{name}}',

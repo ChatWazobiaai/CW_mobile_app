@@ -393,6 +393,7 @@ export const yo: Translations = {
     sent: "A ti fi ránṣẹ́",
     delivered: "Ó ti dé",
     read: "Wọ́n ti kà á",
+    unread: "Kò tíì kà á",
     failed: "Kò lọ. Tẹ̀ ẹ́ láti tún gbìyànjú.",
     reply: "Fèsì",
     replyingTo: "Ò ń fèsì sí {{name}}",

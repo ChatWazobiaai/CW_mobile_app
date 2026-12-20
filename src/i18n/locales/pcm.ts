@@ -393,6 +393,7 @@ export const pcm: Translations = {
     sent: "E don send",
     delivered: "E don land",
     read: "Dem don read am",
+    unread: "Dem never read am",
     failed: "E no send. Tap make e try again.",
     reply: "Reply",
     replyingTo: "You dey reply {{name}}",

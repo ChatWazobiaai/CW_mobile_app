@@ -393,6 +393,7 @@ export const ha: Translations = {
     sent: "An aika",
     delivered: "Ya isa",
     read: "An karanta",
+    unread: "Ba a karanta ba",
     failed: "Ba a aika ba. Taɓa don sake gwadawa.",
     reply: "Ba da amsa",
     replyingTo: "Kana amsa wa {{name}}",

@@ -1,6 +1,5 @@
 import {
   AudioLines,
-  Check,
   Eye,
   EyeClosed,
   EyeOff,
@@ -84,11 +83,10 @@ const META_ON_DARK = '#FFFFFFA6';
 function StatusIcon({ message, failed }: { message: Message; failed: boolean }) {
   if (failed) return <CircleAlert size={14} color={colors.pureWhite} />;
   switch (message.status) {
-    // Sending: dashed circle. Sent: tick. Delivered but unread: closed eye. Read: open eye, in green.
+    // Three states only. Sending: dashed circle. Unread (sent or delivered): closed eye. Read: open eye, in green.
     case 'pending':
       return <CircleDashed size={13} color={colors.gray} />;
     case 'sent':
-      return <Check size={14} color={colors.gray} />;
     case 'delivered':
       return <EyeClosed size={15} color={colors.gray} />;
     default:
@@ -164,7 +162,7 @@ function MessageBubbleBase({
 
   if (message.deleteTrue) return <DeletedRow message={message} mine={mine} onRecall={onRecall} />;
 
-  const statusLabel = failed ? t('chat.failed') : t(`chat.${message.status === 'pending' ? 'sending' : message.status}`);
+  const statusLabel = failed ? t('chat.failed') : t(message.status === 'pending' ? 'chat.sending' : message.status === 'read' ? 'chat.read' : 'chat.unread');
 
   return (
     <View style={[styles.wrap, mine ? styles.wrapMine : styles.wrapTheirs]}>
@@ -450,7 +448,6 @@ function MessageBubbleBase({
               {(
                 [
                   ['sent', message.status === 'pending' ? null : message.timestamp],
-                  ['delivered', message.deliveredAt],
                   ['read', message.readAt],
                 ] as const
               ).map(([step, at]) => (
