@@ -192,6 +192,7 @@ export const yo: Translations = {
     comingSubtitle: "Danfo Run, Ludo, Whot, Ayò àti eré ọ̀rọ̀",
   },
   settings: {
+    editProfile: "Ṣàtúnṣe",
     appLanguageHint: "Èdè ìṣàfilọ́lẹ̀ fúnra rẹ̀. Mẹ́jọ wà nínú rẹ̀; AI ń túmọ̀ àwọn yòókù ní ìgbà àkọ́kọ́, ní ìṣẹ́jú kan tàbí méjì.",
     preparingLanguage: "À ń pèsè ìṣàfilọ́lẹ̀ ní èdè yìí. Ìgbà àkọ́kọ́ ń gba ìṣẹ́jú kan tàbí méjì.",
     languageNotReady: "Èdè yẹn kò tíì ṣetán. Gbìyànjú lẹ́ẹ̀kan sí i láìpẹ́.",
@@ -459,6 +460,8 @@ export const yo: Translations = {
     closeMenu: "Pa àwọn iṣẹ́ kíákíá dé",
   },
   tapConnect: {
+    nearby: "Wá àwọn ènìyàn nítòsí",
+    open: "Ṣí i",
     title: "TapConnect",
     settingsHint: "Pàṣípààrọ̀ àlàyé olùbásọ̀rọ̀ pẹ̀lú àwọn tó wà nítòsí",
     step: "{{n}} / 6",

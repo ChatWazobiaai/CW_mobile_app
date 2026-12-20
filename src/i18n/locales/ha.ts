@@ -192,6 +192,7 @@ export const ha: Translations = {
     comingSubtitle: "Danfo Run, Ludo, Whot, Ayo da wasannin kalmomi",
   },
   settings: {
+    editProfile: "Gyara",
     appLanguageHint: "Harshen manhajar kanta. Takwas suna ciki; AI na fassara sauran a karon farko, cikin minti ɗaya ko biyu.",
     preparingLanguage: "Ana shirya manhajar da wannan harshe. A karon farko yana ɗaukar minti ɗaya ko biyu.",
     languageNotReady: "Wannan harshe bai shirya ba tukuna. Sake gwadawa nan gaba kaɗan.",
@@ -459,6 +460,8 @@ export const ha: Translations = {
     closeMenu: "Rufe ayyuka masu sauri",
   },
   tapConnect: {
+    nearby: "Nemo mutane kusa da kai",
+    open: "Buɗe",
     title: "TapConnect",
     settingsHint: "Musayar bayanan tuntuɓa da mutanen kusa",
     step: "{{n}} / 6",

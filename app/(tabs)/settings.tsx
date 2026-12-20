@@ -8,6 +8,7 @@ import {
   Avatar,
   BoldText,
   IconButton,
+  MediumText,
   RegularText,
   Screen,
   SettingsGroup,
@@ -157,42 +158,56 @@ export default function SettingsScreen() {
           accessibilityRole="button"
           accessibilityLabel={t("settings.profile")}
           onPress={() => router.push("/settings/profile")}
-          style={styles.profile}
+          style={({ pressed }) => [styles.profile, pressed ? styles.pressed : null]}
         >
-          <Avatar
-            uri={user?.profilePictureUrl}
-            name={user?.username ?? ""}
-            size={60}
-          />
+          <Avatar uri={user?.profilePictureUrl} name={user?.username ?? ""} size={64} />
           <View style={styles.profileText}>
-            <BoldText fontSize={19} numberOfLines={1}>
+            <BoldText fontSize={20} numberOfLines={1}>
               {user?.username ?? ""}
             </BoldText>
-            <RegularText fontSize={14} color={colors.gray}>
-              {user?.phoneNumber ?? ""}
+            <RegularText fontSize={14} color={colors.gray} numberOfLines={1}>
+              {[user?.handle ? `@${user.handle}` : null, user?.phoneNumber].filter(Boolean).join(" · ")}
             </RegularText>
+          </View>
+          <View style={styles.editPill}>
+            <MediumText fontSize={13}>{t("settings.editProfile")}</MediumText>
           </View>
         </Pressable>
 
-        {/* TapConnect stands apart at the top, a white card with its green radar, so it is easy to find. */}
+        {/* TapConnect stands apart at the top: a dark card with its green radar, so it is easy to find. */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${t("tapConnect.title")}. ${t("tapConnect.settingsHint")}`}
           onPress={() => router.push("/tapconnect")}
           style={({ pressed }) => [styles.tapCard, pressed ? styles.pressed : null]}
         >
-          <View style={styles.tapIcon}>
-            <Radar size={24} color={colors.pureWhite} />
-          </View>
           <View style={styles.tapText}>
-            <BoldText fontSize={18} color={colors.black}>
-              {t("tapConnect.title")}
-            </BoldText>
-            <RegularText fontSize={13} color={colors.ink}>
+            <View style={styles.tapBadge}>
+              <View style={styles.tapDot} />
+              <MediumText fontSize={12} color={TAP_GREEN}>
+                {t("tapConnect.nearby")}
+              </MediumText>
+            </View>
+            <BoldText fontSize={22}>{t("tapConnect.title")}</BoldText>
+            <RegularText fontSize={13} color={colors.gray}>
               {t("tapConnect.settingsHint")}
             </RegularText>
+            <View style={styles.tapButton}>
+              <MediumText fontSize={14} color={colors.black}>
+                {t("tapConnect.open")}
+              </MediumText>
+              <ChevronRight size={16} color={colors.black} />
+            </View>
           </View>
-          <ChevronRight size={22} color={colors.black} />
+          {/* A still radar: rings round the green dot. */}
+          <View style={styles.radar} accessible={false}>
+            <View style={[styles.ring, styles.ring3]} />
+            <View style={[styles.ring, styles.ring2]} />
+            <View style={[styles.ring, styles.ring1]} />
+            <View style={styles.radarCore}>
+              <Radar size={22} color={colors.black} />
+            </View>
+          </View>
         </Pressable>
 
         <SettingsGroup title={t("settings.identity")}>
@@ -413,13 +428,13 @@ export default function SettingsScreen() {
 
         <SettingsGroup title={t("settings.account")}>
           <SettingsRow
-            icon={<LogOut size={18} color={colors.white} />}
+            icon={<LogOut size={18} color="#E5383B" />}
             title={t("settings.logout")}
             tone="danger"
             onPress={confirmLogout}
           />
           <SettingsRow
-            icon={<Trash2 size={18} color={colors.white} />}
+            icon={<Trash2 size={18} color="#E5383B" />}
             title={t("settings.deleteAccount")}
             tone="danger"
             onPress={confirmDelete}
@@ -434,20 +449,24 @@ export default function SettingsScreen() {
   );
 }
 
+const TAP_GREEN = '#25C26E';
+
 const styles = StyleSheet.create({
-  tapCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: radius.lg, backgroundColor: colors.pureWhite },
-  tapIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.switchOn, alignItems: 'center', justifyContent: 'center' },
-  tapText: { flex: 1, gap: 2 },
-  pressed: { opacity: 0.75 },
+  pressed: { opacity: 0.8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  content: { paddingTop: 12, paddingBottom: 120, gap: 22 },
-  profile: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    padding: 14,
-  },
-  profileText: { flex: 1, gap: 2 },
+  content: { paddingTop: 12, paddingBottom: 120, gap: 24 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16 },
+  profileText: { flex: 1, gap: 3 },
+  editPill: { paddingHorizontal: 12, height: 32, borderRadius: 16, justifyContent: 'center', backgroundColor: colors.cardStrong },
+  tapCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: '#25C26E40', overflow: 'hidden' },
+  tapText: { flex: 1, gap: 6 },
+  tapBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, height: 24, borderRadius: 12, backgroundColor: '#25C26E1F' },
+  tapDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: TAP_GREEN },
+  tapButton: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: TAP_GREEN },
+  radar: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', borderWidth: 1, borderColor: '#25C26E' },
+  ring1: { width: 64, height: 64, borderRadius: 32, opacity: 0.55 },
+  ring2: { width: 88, height: 88, borderRadius: 44, opacity: 0.3 },
+  ring3: { width: 112, height: 112, borderRadius: 56, opacity: 0.15 },
+  radarCore: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: TAP_GREEN },
 });

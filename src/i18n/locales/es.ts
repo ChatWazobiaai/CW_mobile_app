@@ -192,6 +192,7 @@ export const es: Translations = {
     comingSubtitle: "Danfo Run, Ludo, Whot, Ayo y juegos de palabras",
   },
   settings: {
+    editProfile: "Editar",
     appLanguageHint: "El idioma de la app. Ocho vienen incluidos; los demás se traducen con IA la primera vez, en uno o dos minutos.",
     preparingLanguage: "Preparando la app en este idioma. La primera vez tarda uno o dos minutos.",
     languageNotReady: "Ese idioma aún no está listo. Inténtalo de nuevo en un rato.",
@@ -459,6 +460,8 @@ export const es: Translations = {
     closeMenu: 'Cerrar acciones rápidas',
   },
   tapConnect: {
+    nearby: "Encuentra gente cerca",
+    open: "Abrir",
     title: "TapConnect",
     settingsHint: "Intercambia datos de contacto con gente cercana",
     step: "{{n}} / 6",

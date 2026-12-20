@@ -192,6 +192,7 @@ export const ig: Translations = {
     comingSubtitle: "Danfo Run, Ludo, Whot, Ayo na egwuregwu okwu",
   },
   settings: {
+    editProfile: "Dezie",
     appLanguageHint: "Asụsụ ngwa ahụ. Asatọ dị n'ime ya; AI na-atụgharị ndị ọzọ na nke mbụ, n'ime otu nkeji ma ọ bụ abụọ.",
     preparingLanguage: "A na-akwado ngwa n'asụsụ a. Na nke mbụ ọ na-ewe otu nkeji ma ọ bụ abụọ.",
     languageNotReady: "Asụsụ ahụ adịbeghị njikere. Nwaa ọzọ n'oge na-adịghị anya.",
@@ -459,6 +460,8 @@ export const ig: Translations = {
     closeMenu: "Mechie omume ngwa ngwa",
   },
   tapConnect: {
+    nearby: "Chọta ndị nọ gị nso",
+    open: "Mepee",
     title: "TapConnect",
     settingsHint: "Gbanwee nkọwa kọntaktị gị na ndị nọ nso",
     step: "{{n}} / 6",
