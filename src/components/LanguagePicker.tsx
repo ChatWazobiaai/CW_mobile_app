@@ -58,9 +58,11 @@ export function LanguagePicker({ selected, saving = null, onChoose }: LanguagePi
   const [details, setDetails] = useState<LanguageOption | null>(null);
   const changed = marked !== null && marked !== selected;
 
+  // Fetched each time the list opens, so changes on the server (such as which languages are
+  // Nigerian) show at once instead of after the app restarts. The last list shows meanwhile.
   useEffect(() => {
-    if (languages.length === 0) void dispatch(fetchLanguages());
-  }, [dispatch, languages.length]);
+    void dispatch(fetchLanguages());
+  }, [dispatch]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
