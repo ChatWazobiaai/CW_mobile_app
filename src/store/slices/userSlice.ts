@@ -19,6 +19,7 @@ import type { User } from '@/types/shared';
 import { codeOf, type ThunkConfig } from '../helpers';
 import { verifyOtp } from './otpSlice';
 import { clearMessageCache } from '@/services/messageCache';
+import { clearOutboxes } from '@/services/outboxStore';
 import { clearSnapshots } from '@/services/snapshot';
 import { forgetPushToken, unregisterForPush } from '@/services/notifications';
 
@@ -65,7 +66,7 @@ export const updateProfile = createAsyncThunk<User, ProfileUpdate, ThunkConfig>(
 
 /** Saved chats and lists belong to this account; the next one on this phone must never see them. */
 async function clearLocalData(): Promise<void> {
-  await Promise.all([clearMessageCache(), clearSnapshots()]);
+  await Promise.all([clearMessageCache(), clearSnapshots(), clearOutboxes()]);
 }
 
 /** Everything tied to the account in use goes before another account takes over this phone. */

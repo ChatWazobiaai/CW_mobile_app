@@ -356,6 +356,7 @@ export const en = {
     unread: '{{count}} unread',
   },
   chat: {
+    queuedOffline: "No internet. It will send when you're back online.",
     youTriedScreenshot: "You tried to take a screenshot of this chat.",
     youTriedRecording: "You tried to record this chat.",
     captureScreenshot: "{{name}} tried to take a screenshot of your chat.",

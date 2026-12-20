@@ -490,7 +490,9 @@ export default function ChatScreen() {
       .unwrap()
       .then(() => true)
       .catch((code: LocalErrorCode) => {
-        toast.showError(code);
+        // Offline: the message waits, marked "sending", and goes out by itself once back online.
+        if (code === "NETWORK") toast.show(t("chat.queuedOffline"), "warning");
+        else toast.showError(code);
         return false;
       });
 

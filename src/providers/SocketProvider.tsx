@@ -27,6 +27,7 @@ import {
   messageOpened,
   messageStatusChanged,
   resetMessages,
+  flushOutbox,
 } from '@/store/slices/messagesSlice';
 import { dropSession, setUser } from '@/store/slices/userSlice';
 
@@ -78,8 +79,9 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       setConnected(true);
       // The server sends pushes only to devices where the app is not on screen.
       socket.emit('app:state', { active: AppState.currentState === 'active' });
-      // Anything missed while offline is picked up again here.
+      // Anything missed while offline is picked up again here, and messages written offline go out.
       void dispatch(fetchConversations());
+      void dispatch(flushOutbox());
       if (activeConversation) {
         socket.emit('joinGroup', { groupId: activeConversation });
         void dispatch(fetchMessages({ messagesArrayID: activeConversation }));

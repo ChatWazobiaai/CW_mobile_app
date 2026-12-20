@@ -358,6 +358,7 @@ export const yo: Translations = {
     unread: "{{count}} tí a kò tíì kà",
   },
   chat: {
+    queuedOffline: "Kò sí íńtánẹ́ẹ̀tì. Yóò lọ nígbà tí o bá tún wà lórí ayélujára.",
     youTriedScreenshot: "O gbìyànjú láti ya àwòrán ìjíròrò yìí.",
     youTriedRecording: "O gbìyànjú láti gba ìjíròrò yìí sílẹ̀.",
     captureScreenshot: "{{name}} gbìyànjú láti ya àwòrán ìjíròrò yín.",

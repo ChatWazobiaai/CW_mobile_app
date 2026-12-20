@@ -196,11 +196,49 @@ export const sendMessage = createAsyncThunk<Message, SendArgs, ThunkConfig>(
       kind: args.type === 'text' || args.forward ? null : args.type,
     };
     dispatch(messagesSlice.actions.messageQueued({ message: localMessage(args, messageId), outgoing }));
+    inFlight.add(messageId);
     try {
       return await deliver(outgoing);
     } catch (error) {
-      dispatch(messagesSlice.actions.messageFailed(messageId));
-      return rejectWithValue(codeOf(error));
+      const code = codeOf(error);
+      // No connection: it stays "sending" and goes out by itself when the phone is back online.
+      if (code !== 'NETWORK') dispatch(messagesSlice.actions.messageFailed(messageId));
+      return rejectWithValue(code);
+    } finally {
+      inFlight.delete(messageId);
+    }
+  },
+);
+
+/** Messages being sent right now, so a flush never sends the same one twice at once. */
+const inFlight = new Set<string>();
+
+/**
+ * Sends every waiting message, oldest first, once the connection is back (or at launch). Stops at
+ * the first network failure, since the rest would fail the same way; others are marked failed.
+ */
+export const flushOutbox = createAsyncThunk<void, void, ThunkConfig & { state: { messages: MessagesState } }>(
+  'messages/flushOutbox',
+  async (_, { dispatch, getState }) => {
+    if (!getSocket().connected) return;
+    const { outbox, byConversation } = getState().messages;
+    const times = new Map<string, number>();
+    for (const list of Object.values(byConversation)) for (const message of list) if (outbox[message.messageId]) times.set(message.messageId, message.timestamp);
+    const waiting = Object.keys(outbox)
+      .filter((id) => !outbox[id]!.failed && !inFlight.has(id))
+      .sort((a, b) => (times.get(a) ?? 0) - (times.get(b) ?? 0));
+    for (const messageId of waiting) {
+      const outgoing = getState().messages.outbox[messageId];
+      if (!outgoing || outgoing.failed || inFlight.has(messageId)) continue;
+      inFlight.add(messageId);
+      try {
+        dispatch(messagesSlice.actions.messageReceived(await deliver(outgoing)));
+      } catch (error) {
+        if (codeOf(error) === 'NETWORK') return;
+        dispatch(messagesSlice.actions.messageFailed(messageId));
+      } finally {
+        inFlight.delete(messageId);
+      }
     }
   },
 );
@@ -210,12 +248,16 @@ export const retryMessage = createAsyncThunk<Message, string, ThunkConfig & { st
   async (messageId, { dispatch, getState, rejectWithValue }) => {
     const outgoing = getState().messages.outbox[messageId];
     if (!outgoing) return rejectWithValue('MESSAGE_NOT_FOUND');
+    if (inFlight.has(messageId)) return rejectWithValue('NETWORK');
     dispatch(messagesSlice.actions.messageRetrying(messageId));
+    inFlight.add(messageId);
     try {
       return await deliver(outgoing);
     } catch (error) {
       dispatch(messagesSlice.actions.messageFailed(messageId));
       return rejectWithValue(codeOf(error));
+    } finally {
+      inFlight.delete(messageId);
     }
   },
 );
@@ -284,9 +326,23 @@ const messagesSlice = createSlice({
     /** Messages saved on the phone, shown the moment a chat opens; the server copy replaces them. */
     messagesHydrated(state, action: PayloadAction<{ messagesArrayID: string; messages: Message[]; overrides: Record<string, string> }>) {
       const { messagesArrayID, messages, overrides } = action.payload;
-      if ((state.byConversation[messagesArrayID]?.length ?? 0) > 0) return; // Already loaded live.
-      state.byConversation[messagesArrayID] = [...messages].sort(byTime);
+      const existing = state.byConversation[messagesArrayID] ?? [];
+      // Already loaded live: keep it. Only unsent messages there: add the saved ones around them.
+      if (existing.some((message) => !state.outbox[message.messageId])) return;
+      const merged = new Map(messages.map((message) => [message.messageId, message]));
+      for (const message of existing) merged.set(message.messageId, message);
+      state.byConversation[messagesArrayID] = [...merged.values()].sort(byTime);
       for (const [id, language] of Object.entries(overrides)) state.languageOverrides[id] ??= language;
+    },
+    /** Unsent messages saved on the phone, back in their chats after a restart. */
+    outboxRestored(state, action: PayloadAction<{ message: Message; outgoing: Outgoing; failed: boolean }[]>) {
+      for (const { message, outgoing, failed } of action.payload) {
+        if (state.outbox[message.messageId]) continue;
+        const list = state.byConversation[message.messagesArrayID];
+        if (list?.some((item) => item.messageId === message.messageId && item.status !== 'pending')) continue; // Already sent.
+        upsert(state, { ...message, status: 'pending' });
+        state.outbox[message.messageId] = { ...outgoing, failed };
+      }
     },
     resetMessages: () => initialState,
   },
@@ -337,5 +393,5 @@ const messagesSlice = createSlice({
   },
 });
 
-export const { messageReceived, messageDeleted, messageOpened, messageStatusChanged, messageLanguageChosen, messagesHydrated, resetMessages } = messagesSlice.actions;
+export const { messageReceived, messageDeleted, messageOpened, messageStatusChanged, messageLanguageChosen, messagesHydrated, outboxRestored, resetMessages } = messagesSlice.actions;
 export default messagesSlice.reducer;

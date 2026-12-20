@@ -358,6 +358,7 @@ export const ha: Translations = {
     unread: "{{count}} ba a karanta ba",
   },
   chat: {
+    queuedOffline: "Babu intanet. Za a aika idan ka dawo kan layi.",
     youTriedScreenshot: "Ka yi ƙoƙarin ɗaukar hoton wannan hira.",
     youTriedRecording: "Ka yi ƙoƙarin naɗar wannan hira.",
     captureScreenshot: "{{name}} ya yi ƙoƙarin ɗaukar hoton hirarku.",
