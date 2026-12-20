@@ -5,7 +5,7 @@ import { getSocket } from '@/services/socket';
 import { playSound } from '@/services/sounds';
 
 /** The reactions offered in a call (the server accepts only these). */
-export const CALL_REACTIONS = ['❤️', '😂', '👍', '👏', '🔥', '😮', '😢', '🙏'] as const;
+export const CALL_REACTIONS = ['❤️', '😂', '👍', '👏', '🔥'] as const;
 
 interface Floating {
   id: number;

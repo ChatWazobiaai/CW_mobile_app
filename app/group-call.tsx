@@ -5,7 +5,7 @@ import { BlurView } from 'expo-blur';
 import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from '@/hooks/useRouter';
-import { Mic, MicOff, Phone, PhoneOff, SwitchCamera, UserPlus, Users, Video, VideoOff, Volume2, VolumeX, ScreenShare, ScreenShareOff } from 'lucide-react-native';
+import { Mic, MicOff, Phone, PhoneOff, SwitchCamera, UserPlus, Users, Video, VideoOff, Volume2, VolumeX, ScreenShare, ScreenShareOff, MonitorUp } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -102,6 +102,9 @@ export default function GroupCallScreen() {
   /** Someone picked from the tray, shown in the grid in place of the last tile. */
   const [pinned, setPinned] = useState<string | null>(null);
   const [trayOpen, setTrayOpen] = useState(false);
+  /** The screen someone shares fills my screen until I go back to the call (again each time someone starts). */
+  const [seenSharer, setSeenSharer] = useState<string | null>(null);
+  const [callInstead, setCallInstead] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -161,6 +164,14 @@ export default function GroupCallScreen() {
   const rows = Math.ceil(gridTiles.length / columns);
   const available = screenHeight - (trayTiles.length > 0 ? 380 : 300);
   const tileHeight = Math.max(110, Math.min(Math.floor((available - gap * (rows - 1)) / rows), Math.round(tileWidth * 1.3)));
+  const sharer = phase === 'active' ? groupCall.members.find((member) => member.peer._id === groupCall.screenSharer && member.streamURL) : undefined;
+  const sharerId = sharer?.peer._id ?? null;
+  if (seenSharer !== sharerId) {
+    setSeenSharer(sharerId);
+    setCallInstead(false);
+  }
+  const ScreenView = getWebRTC()?.RTCView ?? null;
+  const screenMode = Boolean(sharer && ScreenView && !callInstead);
   const ringing = session.ringingIds.length;
   const elapsed = groupCall.joinedAt ? formatDuration(Math.max(0, Math.round((now - groupCall.joinedAt) / 1000))) : null;
 
@@ -288,14 +299,53 @@ export default function GroupCallScreen() {
           </View>
         )}
       </SafeAreaView>
+      {sharer && !screenMode ? (
+        <Pressable accessibilityRole="button" onPress={() => setCallInstead(false)} style={styles.viewScreen}>
+          <MonitorUp size={14} color={colors.black} />
+          <MediumText fontSize={13} color={colors.black}>
+            {t('calls.viewScreen')}
+          </MediumText>
+        </Pressable>
+      ) : null}
+      {screenMode && sharer?.streamURL && ScreenView ? (
+        <View style={styles.screenView}>
+          <ScreenView streamURL={sharer.streamURL} objectFit="contain" style={StyleSheet.absoluteFill} zOrder={2} />
+          <SafeAreaView style={styles.screenBars}>
+            <View style={styles.screenTop}>
+              <View style={styles.screenLabel}>
+                <MonitorUp size={14} color={colors.white} />
+                <MediumText fontSize={13} numberOfLines={1} style={styles.flexShrink}>
+                  {t('calls.peerSharing', { name: sharer.peer.name })}
+                </MediumText>
+              </View>
+              <Pressable accessibilityRole="button" onPress={() => setCallInstead(true)} style={styles.backToCall}>
+                <Users size={16} color={colors.black} />
+                <MediumText fontSize={14} color={colors.black}>
+                  {t('calls.backToCall')}
+                </MediumText>
+              </Pressable>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('groupCalls.leave')} onPress={leave} style={styles.screenEnd}>
+              <PhoneOff size={22} color={colors.pureWhite} />
+            </Pressable>
+          </SafeAreaView>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  viewScreen: { position: 'absolute', alignSelf: 'center', bottom: 150, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38, borderRadius: radius.pill, backgroundColor: colors.pureWhite, zIndex: 5 },
+  screenView: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.black, zIndex: 20 },
+  screenBars: { flex: 1, justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 24 },
+  screenTop: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', paddingTop: 8 },
+  screenLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 38, borderRadius: radius.pill, backgroundColor: '#000000CC' },
+  backToCall: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38, borderRadius: radius.pill, backgroundColor: colors.pureWhite },
+  screenEnd: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#E5383B', alignItems: 'center', justifyContent: 'center' },
+  flexShrink: { flexShrink: 1 },
   root: { flex: 1, backgroundColor: colors.black },
   flex: { flex: 1 },
-  flexShrink: { flexShrink: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   headerIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, paddingBottom: 12 },

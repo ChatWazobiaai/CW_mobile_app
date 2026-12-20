@@ -495,6 +495,9 @@ export const ig: Translations = {
     continueAs: "Gaa n'ihu dị ka {{name}}",
   },
   calls: {
+    peerSharing: "{{name}} na-ekesa ihuenyo ya",
+    backToCall: "Laghachi n'oku",
+    viewScreen: "Lee ihuenyo e kesara",
     moreTools: "Ngwa oku ndị ọzọ",
     encryptedTitle: "E zoro ya site na njedebe ruo njedebe",
     shareScreen: "Kesaa ihuenyo",

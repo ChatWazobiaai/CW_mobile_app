@@ -495,6 +495,9 @@ export const pcm: Translations = {
     continueAs: "Continue as {{name}}",
   },
   calls: {
+    peerSharing: "{{name}} dey share their screen",
+    backToCall: "Go back to call",
+    viewScreen: "See the shared screen",
     moreTools: "More call tools",
     encryptedTitle: "Encrypted end to end",
     shareScreen: "Share screen",

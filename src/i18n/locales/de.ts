@@ -495,6 +495,9 @@ export const de: Translations = {
     continueAs: 'Weiter als {{name}}',
   },
   calls: {
+    peerSharing: "{{name}} teilt den Bildschirm",
+    backToCall: "Zurück zum Anruf",
+    viewScreen: "Geteilten Bildschirm ansehen",
     moreTools: "Weitere Anruf-Tools",
     encryptedTitle: "Ende-zu-Ende verschlüsselt",
     shareScreen: "Bildschirm teilen",

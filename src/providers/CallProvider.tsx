@@ -24,6 +24,8 @@ export type CallPhase = 'outgoing' | 'incoming' | 'connecting' | 'active' | 'end
 export interface LiveCall {
   /** I am sharing my screen in place of (or, on a voice call, as) my picture. */
   sharingScreen?: boolean;
+  /** The other person is sharing their screen: it fills my call screen. */
+  peerSharingScreen?: boolean;
   session: CallSession;
   direction: 'incoming' | 'outgoing';
   phase: CallPhase;
@@ -413,14 +415,22 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     const engine = engineRef.current;
     if (!current || !engine || current.phase !== 'active') return;
     const callId = current.session.callId;
+    // The other person is told, so their phone shows my screen full size.
+    const tell = (on: boolean) => getSocket().emit('call:screen', { callId, on });
+    const stopped = () => {
+      patch(callId, { sharingScreen: false });
+      tell(false);
+    };
     if (engine.isSharingScreen()) {
-      void engine.stopScreenShare().then(() => patch(callId, { sharingScreen: false }));
+      void engine.stopScreenShare().then(stopped);
       return;
     }
     void engine
-      .startScreenShare(() => patch(callId, { sharingScreen: false }))
+      .startScreenShare(stopped)
       .then(() => {
-        if (engine.isSharingScreen()) patch(callId, { sharingScreen: true });
+        if (!engine.isSharingScreen()) return;
+        patch(callId, { sharingScreen: true });
+        tell(true);
       })
       // Most often the person declined the phone's own "start recording?" prompt.
       .catch(() => toast.show(t('calls.screenShareFailed'), 'error'));
@@ -576,6 +586,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       finish(payload.callId, payload.reason, payload.durationSeconds);
     };
 
+    const onScreen = (payload: { callId: string; userId: string; on: boolean }) => {
+      if (payload.userId === userId) return;
+      patch(payload.callId, { peerSharingScreen: payload.on });
+    };
     const onMedia = (payload: { callId: string; userId: string; muted: boolean; cameraOff: boolean }) => {
       if (payload.userId === userId) return;
       patch(payload.callId, { peerMuted: payload.muted, peerCameraOff: payload.cameraOff });
@@ -615,6 +629,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     socket.on('call:signal', onSignal);
     socket.on('call:ended', onEnded);
     socket.on('call:media', onMedia);
+    socket.on('call:screen', onScreen);
     return () => {
       socket.off('connect', onConnect);
       socket.off('call:captions', onCaptionsWanted);
@@ -624,6 +639,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       socket.off('call:signal', onSignal);
       socket.off('call:ended', onEnded);
       socket.off('call:media', onMedia);
+      socket.off('call:screen', onScreen);
     };
   }, [finish, patch, releaseMedia, router, startTranscribing, stopTranscribing, update, userId]);
 

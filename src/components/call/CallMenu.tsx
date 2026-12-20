@@ -91,8 +91,8 @@ export function CallMenu({ callId, group, items, style }: { callId: string | nul
 const styles = StyleSheet.create({
   button: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#000000CC', alignItems: 'center', justifyContent: 'center' },
   reactions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 8, marginBottom: 12 },
-  reaction: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  emoji: { fontSize: 24 },
+  reaction: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  emoji: { fontSize: 30 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
   icon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   iconOn: { backgroundColor: colors.pureWhite },

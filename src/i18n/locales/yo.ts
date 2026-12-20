@@ -495,6 +495,9 @@ export const yo: Translations = {
     continueAs: "Tẹ̀síwájú bí {{name}}",
   },
   calls: {
+    peerSharing: "{{name}} ń pín ojú-ìbòjú rẹ̀",
+    backToCall: "Padà sí ìpè",
+    viewScreen: "Wo ojú-ìbòjú tí wọ́n pín",
     moreTools: "Àwọn irinṣẹ́ ìpè míì",
     encryptedTitle: "Ààbò láti òpin dé òpin",
     shareScreen: "Pín ojú-ìbòjú",

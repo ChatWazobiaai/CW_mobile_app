@@ -495,6 +495,9 @@ export const fr: Translations = {
     continueAs: 'Continuer en tant que {{name}}',
   },
   calls: {
+    peerSharing: "{{name}} partage son écran",
+    backToCall: "Retour à l'appel",
+    viewScreen: "Voir l'écran partagé",
     moreTools: "Plus d'outils d'appel",
     encryptedTitle: "Chiffré de bout en bout",
     shareScreen: "Partager l'écran",

@@ -38,6 +38,8 @@ export interface LiveGroupCall {
   frontCamera: boolean;
   /** I am sharing my screen with the call. */
   sharingScreen?: boolean;
+  /** Who else in the call is sharing their screen now (it fills my call screen), or null. */
+  screenSharer?: string | null;
   joinedAt: number | null;
 }
 
@@ -380,7 +382,12 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
   const toggleScreenShare = useCallback(() => {
     const created = engine.current;
     if (!created || ref.current?.phase !== 'active') return;
-    const mark = (on: boolean) => update((current) => (current ? { ...current, sharingScreen: on } : current));
+    const callId = ref.current.session.callId;
+    const mark = (on: boolean) => {
+      update((current) => (current ? { ...current, sharingScreen: on } : current));
+      // Everyone else is told, so their phones show my screen full size.
+      getSocket().emit('gcall:screen', { callId, on });
+    };
     if (created.isSharingScreen()) {
       void created.stopScreenShare().then(() => mark(false));
       return;
@@ -453,6 +460,12 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
       hangupOneToOne();
       void join(session, true);
     };
+    const onScreen = ({ callId, userId: who, on }: { callId: string; userId: string; on: boolean }) =>
+      update((current) =>
+        current && current.session.callId === callId
+          ? { ...current, screenSharer: on ? who : current.screenSharer === who ? null : current.screenSharer }
+          : current,
+      );
     const onMedia = ({ callId, userId: who, muted, cameraOff }: { callId: string; userId: string; muted: boolean; cameraOff: boolean }) =>
       patchMember(callId, who, { muted, cameraOff });
     const onConnect = () => {
@@ -473,6 +486,7 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
     socket.on('gcall:left', onLeft);
     socket.on('gcall:signal', onSignal);
     socket.on('gcall:media', onMedia);
+    socket.on('gcall:screen', onScreen);
     socket.on('gcall:upgrade', onUpgrade);
     socket.on('connect', onConnect);
     return () => {
@@ -483,6 +497,7 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
       socket.off('gcall:left', onLeft);
       socket.off('gcall:signal', onSignal);
       socket.off('gcall:media', onMedia);
+      socket.off('gcall:screen', onScreen);
       socket.off('gcall:upgrade', onUpgrade);
       socket.off('connect', onConnect);
     };

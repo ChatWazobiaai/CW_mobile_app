@@ -495,6 +495,9 @@ export const ha: Translations = {
     continueAs: "Ci gaba a matsayin {{name}}",
   },
   calls: {
+    peerSharing: "{{name}} yana raba allonsa",
+    backToCall: "Koma kira",
+    viewScreen: "Duba allon da aka raba",
     moreTools: "Ƙarin kayan kira",
     encryptedTitle: "Ɓoyayye daga ƙarshe zuwa ƙarshe",
     shareScreen: "Raba allo",

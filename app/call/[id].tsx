@@ -10,13 +10,14 @@ import {
   Lock,
   Mic,
   MicOff,
+  MonitorUp,
   Phone,
   PhoneOff,
+  ScreenShare,
+  ScreenShareOff,
   Signal,
   SignalLow,
   SignalMedium,
-  ScreenShare,
-  ScreenShareOff,
   SwitchCamera,
   UserPlus,
   Video,
@@ -112,6 +113,8 @@ export default function CallScreen() {
   const current = call && call.session.callId === params.id ? call : null;
   const elapsed = useElapsed(current);
   const floatingSize = useAppSelector((state) => state.preferences.floatingButtonSize);
+  const [seenSharing, setSeenSharing] = useState(false);
+  const [callInstead, setCallInstead] = useState(false);
   const [area, setArea] = useState({ width: 0, height: 0 });
 
   // Someone was added: this call became a conference, so hand over to the group screen.
@@ -175,6 +178,13 @@ export default function CallScreen() {
   const RTCView = getWebRTC()?.RTCView ?? null;
   const showRemoteVideo = video && phase === 'active' && current.remoteStreamURL && !current.peerCameraOff && RTCView !== null;
   const showLocalVideo = video && current.localStreamURL && !current.cameraOff && RTCView !== null && phase !== 'ended';
+  // They are sharing their screen: it fills my screen until I go back to the call (and again each time they start).
+  const peerSharing = Boolean(phase === 'active' && current.peerSharingScreen && current.remoteStreamURL && RTCView !== null);
+  if (seenSharing !== peerSharing) {
+    setSeenSharing(peerSharing);
+    setCallInstead(false);
+  }
+  const screenMode = peerSharing && !callInstead;
 
   const status = (() => {
     switch (phase) {
@@ -283,6 +293,12 @@ export default function CallScreen() {
           {/* Everything else (react, share screen, flip camera, add people) is behind one menu. */}
           {phase !== 'ended' ? <CallMenu callId={phase === 'active' ? session.callId : null} group={false} items={menuItems} /> : null}
         </View>
+        {peerSharing && !screenMode ? (
+          <Pressable accessibilityRole="button" onPress={() => setCallInstead(false)} style={styles.sharingNotice}>
+            <MonitorUp size={14} color={colors.white} />
+            <MediumText fontSize={13}>{t('calls.viewScreen')}</MediumText>
+          </Pressable>
+        ) : null}
         {current.sharingScreen ? (
           <View style={styles.sharingNotice}>
             <ScreenShare size={14} color={colors.white} />
@@ -407,6 +423,30 @@ export default function CallScreen() {
           ) : null}
         </View>
       </SafeAreaView>
+      {screenMode && RTCView !== null && current.remoteStreamURL ? (
+        <View style={styles.screenView}>
+          <RTCView streamURL={current.remoteStreamURL} objectFit="contain" style={StyleSheet.absoluteFill} zOrder={2} />
+          <SafeAreaView style={styles.screenBars}>
+            <View style={styles.screenTop}>
+              <View style={styles.screenLabel}>
+                <MonitorUp size={14} color={colors.white} />
+                <MediumText fontSize={13} numberOfLines={1} style={styles.flexShrink}>
+                  {t('calls.peerSharing', { name: session.peer.name })}
+                </MediumText>
+              </View>
+              <Pressable accessibilityRole="button" onPress={() => setCallInstead(true)} style={styles.backToCall}>
+                <Phone size={16} color={colors.black} />
+                <MediumText fontSize={14} color={colors.black}>
+                  {t('calls.backToCall')}
+                </MediumText>
+              </Pressable>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('calls.end')} onPress={hangup} style={styles.screenEnd}>
+              <PhoneOff size={22} color={colors.pureWhite} />
+            </Pressable>
+          </SafeAreaView>
+        </View>
+      ) : null}
       {/* An incoming call shows only Answer and Decline; the floating controls come once it is answered. */}
       {phase !== 'incoming' && phase !== 'ended' && area.height > 0 ? (
         <FloatingMenu
@@ -431,6 +471,13 @@ const styles = StyleSheet.create({
   safe: { flex: 1, paddingHorizontal: 16 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8 },
   toolOn: { backgroundColor: colors.pureWhite },
+  screenView: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.black, zIndex: 20 },
+  screenBars: { flex: 1, justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 24 },
+  screenTop: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', paddingTop: 8 },
+  screenLabel: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 38, borderRadius: radius.pill, backgroundColor: '#000000CC' },
+  backToCall: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38, borderRadius: radius.pill, backgroundColor: colors.pureWhite },
+  screenEnd: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#E5383B', alignItems: 'center', justifyContent: 'center' },
+  flexShrink: { flexShrink: 1 },
   sharingNotice: { position: 'absolute', left: 16, top: 66, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: radius.pill, backgroundColor: '#000000CC', zIndex: 2 },
   pill: {
     flex: 1,

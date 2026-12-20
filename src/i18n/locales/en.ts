@@ -493,6 +493,9 @@ export const en = {
     continueAs: 'Continue as {{name}}',
   },
   calls: {
+    peerSharing: "{{name}} is sharing their screen",
+    backToCall: "Back to call",
+    viewScreen: "View shared screen",
     moreTools: "More call tools",
     encryptedTitle: "End-to-end encrypted",
     shareScreen: "Share screen",
