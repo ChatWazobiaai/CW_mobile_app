@@ -1,3 +1,6 @@
+import { CallMenu, type CallMenuItem } from '@/components/call/CallMenu';
+import { CallReactionLayer } from '@/components/call/CallReactions';
+import { screenShareSupported } from '@/services/screenShare';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useLocalSearchParams } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
@@ -12,6 +15,8 @@ import {
   Signal,
   SignalLow,
   SignalMedium,
+  ScreenShare,
+  ScreenShareOff,
   SwitchCamera,
   UserPlus,
   Video,
@@ -103,7 +108,7 @@ export default function CallScreen() {
   const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams<{ id: string; action?: string }>();
-  const { call, accept, hangup, toggleMute, toggleCamera, switchCamera, toggleSpeaker, toggleCaptions } = useCall();
+  const { call, accept, hangup, toggleMute, toggleCamera, upgradeToVideo, toggleScreenShare, switchCamera, toggleSpeaker, toggleCaptions } = useCall();
   const current = call && call.session.callId === params.id ? call : null;
   const elapsed = useElapsed(current);
   const floatingSize = useAppSelector((state) => state.preferences.floatingButtonSize);
@@ -210,27 +215,32 @@ export default function CallScreen() {
   const live = phase === 'connecting' || phase === 'active';
   const overVideo = Boolean(showRemoteVideo);
 
-  // The call controls live on the floating button, as in the chat.
-  type CallAction = 'speaker' | 'camera' | 'mute' | 'flip' | 'add' | 'end' | 'accept';
+  // The call controls live on the floating button, as in the chat: always four of them.
+  // Switching camera and adding people sit at the top right instead.
+  type CallAction = 'speaker' | 'camera' | 'mute' | 'toVideo' | 'end' | 'accept';
   const callItems: FloatingItem<CallAction>[] = [
     { action: 'speaker', icon: current.speakerOn ? Volume2 : VolumeX, active: current.speakerOn },
-    ...(video
-      ? ([
-          { action: 'camera', icon: current.cameraOff ? VideoOff : Video, active: !current.cameraOff },
-          { action: 'flip', icon: SwitchCamera },
-        ] as FloatingItem<CallAction>[])
-      : []),
+    video
+      ? { action: 'camera', icon: current.cameraOff ? VideoOff : Video, active: !current.cameraOff }
+      : { action: 'toVideo', icon: Video },
     { action: 'mute', icon: current.muted ? MicOff : Mic, active: current.muted },
-    // Ring someone else in, turning this into a conference. Only once the call is answered.
-    ...(phase === 'active' ? ([{ action: 'add', icon: UserPlus }] as FloatingItem<CallAction>[]) : []),
     { action: 'end', icon: PhoneOff, tone: 'danger' },
+  ];
+  const canFlip = video && !current.cameraOff && phase !== 'ended';
+  const canAdd = phase === 'active';
+  const menuItems: CallMenuItem[] = [
+    ...(screenShareSupported && phase === 'active'
+      ? [{ key: 'share', label: t(current.sharingScreen ? 'calls.stopSharing' : 'calls.shareScreen'), Icon: current.sharingScreen ? ScreenShareOff : ScreenShare, on: Boolean(current.sharingScreen), onPress: toggleScreenShare }]
+      : []),
+    ...(canFlip ? [{ key: 'flip', label: t('calls.switchCamera'), Icon: SwitchCamera, onPress: switchCamera }] : []),
+    ...(canAdd ? [{ key: 'add', label: t('calls.addPeople'), Icon: UserPlus, onPress: () => router.push('/calls/add') }] : []),
+    { key: 'lock', label: t('calls.encryptedTitle'), hint: t('calls.encrypted'), Icon: Lock, onPress: () => toast.show(t('calls.encrypted')) },
   ];
   const callLabels = {
     speaker: t('calls.speaker'),
     camera: t('calls.camera'),
-    flip: t('calls.switchCamera'),
+    toVideo: t('calls.upgradeToVideo'),
     mute: t(current.muted ? 'calls.unmute' : 'calls.mute'),
-    add: t('calls.addPeople'),
     end: t(phase === 'incoming' ? 'calls.decline' : 'calls.end'),
     accept: t('calls.accept'),
     open: t('chat.openMenu'),
@@ -239,10 +249,12 @@ export default function CallScreen() {
   const onCallAction = (action: CallAction) => {
     if (action === 'speaker') toggleSpeaker();
     else if (action === 'camera') toggleCamera();
-    else if (action === 'flip') { if (!current.cameraOff) switchCamera(); }
+    else if (action === 'toVideo') {
+      if (phase === 'active') upgradeToVideo();
+      else toast.show(t('calls.videoAfterAnswer'));
+    }
     else if (action === 'mute') toggleMute();
     else if (action === 'accept') void accept();
-    else if (action === 'add') router.push('/calls/add');
     else hangup();
   };
 
@@ -268,15 +280,16 @@ export default function CallScreen() {
               <PhoneOff size={18} color={colors.pureWhite} />
             </Pressable>
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('calls.encrypted')}
-            onPress={() => toast.show(t('calls.encrypted'))}
-            style={styles.lock}
-          >
-            <Lock size={18} color={colors.white} />
-          </Pressable>
+          {/* Everything else (react, share screen, flip camera, add people) is behind one menu. */}
+          {phase !== 'ended' ? <CallMenu callId={phase === 'active' ? session.callId : null} group={false} items={menuItems} /> : null}
         </View>
+        {current.sharingScreen ? (
+          <View style={styles.sharingNotice}>
+            <ScreenShare size={14} color={colors.white} />
+            <MediumText fontSize={13}>{t('calls.sharingScreen')}</MediumText>
+          </View>
+        ) : null}
+        {phase === 'active' ? <CallReactionLayer callId={session.callId} group={false} /> : null}
 
         {overVideo ? (
           <View style={styles.flex} />
@@ -402,7 +415,7 @@ export default function CallScreen() {
           items={callItems}
           labels={callLabels}
           onAction={onCallAction}
-          keepOpen={(action) => action !== 'end' && action !== 'add'}
+          keepOpen={(action) => action !== 'end'}
           bounds={area}
         />
       ) : null}
@@ -417,6 +430,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   safe: { flex: 1, paddingHorizontal: 16 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 8 },
+  toolOn: { backgroundColor: colors.pureWhite },
+  sharingNotice: { position: 'absolute', left: 16, top: 66, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 34, borderRadius: radius.pill, backgroundColor: '#000000CC', zIndex: 2 },
   pill: {
     flex: 1,
     flexDirection: 'row',

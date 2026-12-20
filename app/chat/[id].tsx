@@ -1,5 +1,8 @@
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams } from "expo-router";
+import { onScreenshot } from "@/services/screenCapture";
+import { CaptureNoticeRow } from "@/components/chat/CaptureNoticeRow";
+import { playSound, rememberReactions } from "@/services/sounds";
 import { useRouter } from "@/hooks/useRouter";
 import {
   Camera,
@@ -17,6 +20,7 @@ import {
   EllipsisVertical,
   ImagePlus,
   Images,
+  Globe,
   Languages,
   MessageCircleHeart,
   Search,
@@ -36,6 +40,7 @@ import {
   Platform,
   View,
   type LayoutChangeEvent,
+  Switch,
 } from "react-native";
 
 import { LanguageSheet } from "@/components/LanguagePicker";
@@ -104,6 +109,7 @@ import {
 } from "@/store/slices/messagesSlice";
 import { loadCachedMessages, saveCachedMessages } from "@/services/messageCache";
 import { setTranslationOn } from "@/store/slices/preferencesSlice";
+import { updateProfile } from "@/store/slices/userSlice";
 import { colors, radius } from "@/theme";
 import {
   GROUP_CALL_MAX,
@@ -158,6 +164,13 @@ export default function ChatScreen() {
 
   const params = useLocalSearchParams<{ id: string }>();
   const messagesArrayID = typeof params.id === "string" ? params.id : "";
+  // The app blocks the picture itself; if someone still tries, the others in this chat are told.
+  useEffect(() => {
+    if (!messagesArrayID) return;
+    return onScreenshot(() => {
+      getSocket().emit("captureAttempt", { groupId: messagesArrayID, kind: "screenshot" });
+    });
+  }, [messagesArrayID]);
 
   const user = useAppSelector((state) => state.user.user);
   const userId = user?._id ?? "";
@@ -252,6 +265,7 @@ export default function ChatScreen() {
     groupCalls.groupCall.phase !== "ended" &&
     groupCalls.groupCall.session.messagesArrayID === messagesArrayID;
   const targetLanguage = user?.translationLanguage ?? "pcm";
+  const [choosingChatLanguage, setChoosingChatLanguage] = useState(false);
   const readAloudVoice = user?.readAloudVoice === "uncle" ? "uncle" : "aunty";
 
   const [draft, setDraft] = useState("");
@@ -361,6 +375,7 @@ export default function ChatScreen() {
         message.translations[targetLanguage] ||
         message.deleteTrue ||
         message.callLog ||
+        message.captureNotice ||
         message.credits ||
         message.profileCard ||
         message.gameInvite ||
@@ -382,6 +397,19 @@ export default function ChatScreen() {
     dispatch(messageLanguageChosen({ messageId: message.messageId, language }));
     if (!message.translations[language])
       void requestTranslation(message, false, language);
+  };
+
+  /** Switches the whole chat to another language: translation turns on and every message follows. */
+  const chooseChatLanguage = async (code: string) => {
+    setChoosingChatLanguage(false);
+    if (code === targetLanguage && translationOn) return;
+    const result = await dispatch(updateProfile({ translationLanguage: code }));
+    if (updateProfile.rejected.match(result)) {
+      toast.showError(result.payload ?? "UNKNOWN");
+      return;
+    }
+    if (!translationOn) dispatch(setTranslationOn(true));
+    toast.show(t("chat.translationOn", { language: languageName(code) }));
   };
 
   const toggleTranslation = () => {
@@ -616,6 +644,8 @@ export default function ChatScreen() {
           ack,
         ),
       );
+      rememberReactions(updated);
+      if (reaction) playSound("reactionSend");
       dispatch(messageReceived(updated));
     } catch (error) {
       toast.showError(toApiError(error).code);
@@ -918,7 +948,14 @@ export default function ChatScreen() {
             {t("groups.fromTeam", { name: item.fromTeam.name })}
           </MediumText>
         ) : null}
-        {item.callLog && !item.deleteTrue ? (
+        {item.captureNotice && !item.deleteTrue ? (
+          <CaptureNoticeRow
+            kind={item.captureNotice.kind}
+            mine={mine}
+            name={isGroup ? (memberNames.get(item.senderId) ?? t("groups.formerMember")) : (peer?.name ?? "")}
+            timestamp={item.timestamp}
+          />
+        ) : item.callLog && !item.deleteTrue ? (
           <CallLogRow
             log={item.callLog}
             mine={mine}
@@ -931,7 +968,7 @@ export default function ChatScreen() {
             mine={mine}
             failed={outbox[item.messageId]?.failed === true}
             translationLanguage={language}
-            translationLabel={languageName(language)}
+            translationLabel={language ? languageName(language) : t("chat.translate")}
             translating={translating[item.messageId] === true}
             preparingAudio={preparingAudio === item.messageId}
             showStatusLabel={item.messageId === lastMineId}
@@ -1580,7 +1617,17 @@ export default function ChatScreen() {
             Icon: Languages,
             label: t("chat.translate"),
             on: translationOn,
+            toggle: true,
             run: toggleTranslation,
+          },
+          {
+            key: "language",
+            Icon: Globe,
+            label: t("chat.translateTo"),
+            on: false,
+            value: languageName(targetLanguage),
+            // The menu sheet must finish closing before the language sheet opens.
+            run: () => setTimeout(() => setChoosingChatLanguage(true), 350),
           },
           {
             key: "profile",
@@ -1607,13 +1654,13 @@ export default function ChatScreen() {
             on: false,
             run: () => router.push("/settings/floating-button"),
           },
-        ].map(({ key, Icon, label, on, run }) => (
+        ].map(({ key, Icon, label, on, run, toggle, value }: MenuItem) => (
           <Pressable
             key={key}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => {
-              setMenuOpen(false);
+              if (!toggle) setMenuOpen(false);
               run();
             }}
             style={({ pressed }) => [
@@ -1627,11 +1674,33 @@ export default function ChatScreen() {
             <MediumText fontSize={16} style={styles.flex}>
               {label}
             </MediumText>
-            {on ? <Check size={18} color={colors.white} /> : null}
+            {value ? (
+              <RegularText fontSize={14} color={colors.gray} numberOfLines={1} style={styles.menuValue}>
+                {value}
+              </RegularText>
+            ) : null}
+            {toggle ? (
+              <Switch
+                value={on}
+                pointerEvents="none"
+                trackColor={{ true: colors.switchOn, false: colors.gray65 }}
+                ios_backgroundColor={colors.gray65}
+                thumbColor={colors.pureWhite}
+              />
+            ) : on ? (
+              <Check size={18} color={colors.white} />
+            ) : null}
           </Pressable>
         ))}
       </Sheet>
 
+      <LanguageSheet
+        visible={choosingChatLanguage}
+        title={t("chat.translateTo")}
+        selected={targetLanguage}
+        onChoose={(code) => void chooseChatLanguage(code)}
+        onClose={() => setChoosingChatLanguage(false)}
+      />
       <LanguageSheet
         visible={choosingLanguage !== null}
         title={t("chat.translateTo")}
@@ -1745,7 +1814,20 @@ export default function ChatScreen() {
   );
 }
 
+interface MenuItem {
+  key: string;
+  Icon: typeof Search;
+  label: string;
+  on: boolean;
+  run: () => void;
+  /** Shown as a switch, and the menu stays open when it flips. */
+  toggle?: boolean;
+  /** The current choice, shown at the end of the row. */
+  value?: string;
+}
+
 const styles = StyleSheet.create({
+  menuValue: { maxWidth: 140 },
   flex1: { flex: 1 },
   blockedBar: {
     flexDirection: "row",

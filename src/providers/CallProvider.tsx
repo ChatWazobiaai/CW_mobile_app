@@ -22,6 +22,8 @@ import { useToast } from './ToastProvider';
 export type CallPhase = 'outgoing' | 'incoming' | 'connecting' | 'active' | 'ended';
 
 export interface LiveCall {
+  /** I am sharing my screen in place of (or, on a voice call, as) my picture. */
+  sharingScreen?: boolean;
   session: CallSession;
   direction: 'incoming' | 'outgoing';
   phase: CallPhase;
@@ -56,6 +58,10 @@ interface CallApi {
   hangup: () => void;
   toggleMute: () => void;
   toggleCamera: () => void;
+  /** Voice call only: turns my camera on, making it a video call for both of us. */
+  upgradeToVideo: () => void;
+  /** Starts or stops sharing my screen (Android). */
+  toggleScreenShare: () => void;
   switchCamera: () => void;
   toggleSpeaker: () => void;
   toggleCaptions: () => void;
@@ -164,7 +170,22 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       const engine = new CallEngine(type, {
         onSignal: (signal) => getSocket().emit('call:signal', { callId, signal }),
         onLocalStream: (url) => patch(callId, { localStreamURL: url }),
-        onRemoteStream: (url) => patch(callId, { remoteStreamURL: url }),
+        onRemoteStream: (url, hasVideo) => {
+          const current = callRef.current;
+          // They turned their camera on in a voice call: this becomes a video call here too, with my
+          // own camera still off until I turn it on.
+          if (hasVideo && current?.session.callId === callId && current.session.type === 'audio') {
+            engine.setSpeaker(true);
+            patch(callId, {
+              remoteStreamURL: url,
+              session: { ...current.session, type: 'video' },
+              cameraOff: !engine.hasVideo(),
+              speakerOn: true,
+            });
+            return;
+          }
+          patch(callId, { remoteStreamURL: url });
+        },
         onQuality: (quality) => patch(callId, { quality }),
         onState: (state) => {
           if (state === 'connected') {
@@ -369,14 +390,55 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     sendMediaState(next);
   }, [sendMediaState, update]);
 
+  /** Turns a voice call into a video call: my camera goes on and the other side starts seeing it. */
+  const upgradeToVideo = useCallback(() => {
+    const current = callRef.current;
+    const engine = engineRef.current;
+    if (!current || !engine || current.phase !== 'active') return;
+    void engine
+      .addVideo()
+      .then(() => {
+        const latest = callRef.current;
+        if (!latest || latest.session.callId !== current.session.callId) return;
+        const next: LiveCall = { ...latest, session: { ...latest.session, type: 'video' }, cameraOff: false, speakerOn: true };
+        engine.setSpeaker(true);
+        update(next);
+        sendMediaState(next);
+      })
+      .catch(() => toast.show(t('calls.permission'), 'error'));
+  }, [sendMediaState, t, toast, update]);
+
+  const toggleScreenShare = useCallback(() => {
+    const current = callRef.current;
+    const engine = engineRef.current;
+    if (!current || !engine || current.phase !== 'active') return;
+    const callId = current.session.callId;
+    if (engine.isSharingScreen()) {
+      void engine.stopScreenShare().then(() => patch(callId, { sharingScreen: false }));
+      return;
+    }
+    void engine
+      .startScreenShare(() => patch(callId, { sharingScreen: false }))
+      .then(() => {
+        if (engine.isSharingScreen()) patch(callId, { sharingScreen: true });
+      })
+      // Most often the person declined the phone's own "start recording?" prompt.
+      .catch(() => toast.show(t('calls.screenShareFailed'), 'error'));
+  }, [patch, t, toast]);
+
   const toggleCamera = useCallback(() => {
     const current = callRef.current;
     if (!current || current.phase === 'ended' || current.session.type !== 'video') return;
+    // A call that became video from their side: my camera isn't open yet, so open it.
+    if (current.cameraOff && engineRef.current && !engineRef.current.hasVideo()) {
+      upgradeToVideo();
+      return;
+    }
     const next = { ...current, cameraOff: !current.cameraOff };
     engineRef.current?.setCameraOff(next.cameraOff);
     update(next);
     sendMediaState(next);
-  }, [sendMediaState, update]);
+  }, [sendMediaState, update, upgradeToVideo]);
 
   const switchCamera = useCallback(() => {
     const current = callRef.current;
@@ -582,11 +644,13 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       hangup,
       toggleMute,
       toggleCamera,
+      upgradeToVideo,
+      toggleScreenShare,
       switchCamera,
       toggleSpeaker,
       toggleCaptions,
     }),
-    [accept, call, hangup, startCall, switchCamera, toggleCamera, toggleMute, toggleSpeaker, toggleCaptions],
+    [accept, call, hangup, startCall, switchCamera, toggleCamera, toggleMute, toggleSpeaker, toggleCaptions, upgradeToVideo, toggleScreenShare],
   );
 
   return <CallContext.Provider value={value}>{children}</CallContext.Provider>;

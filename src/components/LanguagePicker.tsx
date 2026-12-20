@@ -1,13 +1,34 @@
-import { Check, Languages, X } from 'lucide-react-native';
+import { Check, Globe, Languages, MapPin, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BoldText, EmptyState, IconButton, MediumText, RegularText, SearchField } from '@/components/ui';
+import { Button, BoldText, EmptyState, IconButton, MediumText, RegularText, SearchField } from '@/components/ui';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchLanguages } from '@/store/slices/preferencesSlice';
 import { colors, radius } from '@/theme';
+
+/** The filters, in the order they scroll: global first, then Nigeria and its neighbours, then the rest of Africa. */
+const REGIONS: { key: string; flag?: string }[] = [
+  { key: 'GLOBAL' },
+  { key: 'NG', flag: '\u{1F1F3}\u{1F1EC}' },
+  { key: 'GH', flag: '\u{1F1EC}\u{1F1ED}' },
+  { key: 'ZA', flag: '\u{1F1FF}\u{1F1E6}' },
+  { key: 'CM', flag: '\u{1F1E8}\u{1F1F2}' },
+  { key: 'BJ', flag: '\u{1F1E7}\u{1F1EF}' },
+  { key: 'NE', flag: '\u{1F1F3}\u{1F1EA}' },
+  { key: 'KE', flag: '\u{1F1F0}\u{1F1EA}' },
+  { key: 'ET', flag: '\u{1F1EA}\u{1F1F9}' },
+  { key: 'CD', flag: '\u{1F1E8}\u{1F1E9}' },
+  { key: 'SN', flag: '\u{1F1F8}\u{1F1F3}' },
+  { key: 'UG', flag: '\u{1F1FA}\u{1F1EC}' },
+  { key: 'TZ', flag: '\u{1F1F9}\u{1F1FF}' },
+  { key: 'WA' },
+  { key: 'SAF' },
+  { key: 'NAF' },
+  { key: 'AF' },
+];
 
 interface LanguagePickerProps {
   selected: string | null;
@@ -22,6 +43,11 @@ export function LanguagePicker({ selected, saving = null, onChoose }: LanguagePi
   const dispatch = useAppDispatch();
   const languages = useAppSelector((state) => state.preferences.languages);
   const [query, setQuery] = useState('');
+  const [region, setRegion] = useState<string | null>(null);
+  // Tapping a language only marks it; Save applies it. Null means nothing new is marked.
+  const [marked, setMarked] = useState<string | null>(null);
+  const active = marked ?? selected;
+  const changed = marked !== null && marked !== selected;
 
   useEffect(() => {
     if (languages.length === 0) void dispatch(fetchLanguages());
@@ -29,14 +55,15 @@ export function LanguagePicker({ selected, saving = null, onChoose }: LanguagePi
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return languages;
-    return languages.filter(
+    const inRegion = region ? languages.filter((language) => (language.regions ?? ['GLOBAL']).includes(region)) : languages;
+    if (!needle) return inRegion;
+    return inRegion.filter(
       (language) =>
         language.name.toLowerCase().includes(needle) ||
         language.nativeName.toLowerCase().includes(needle) ||
         language.code.toLowerCase() === needle,
     );
-  }, [languages, query]);
+  }, [languages, query, region]);
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -46,6 +73,35 @@ export function LanguagePicker({ selected, saving = null, onChoose }: LanguagePi
         placeholder={t('settings.searchLanguage')}
         clearLabel={t('common.close')}
       />
+      {/* Scroll through countries to narrow the list; tap again to show every language. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.regionsBar} contentContainerStyle={styles.regions} keyboardShouldPersistTaps="handled">
+        {[null, ...REGIONS.map((entry) => entry.key)].map((key) => {
+          const entry = REGIONS.find((item) => item.key === key);
+          const active = region === key;
+          return (
+            <Pressable
+              key={key ?? 'all'}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => setRegion(active && key !== null ? null : key)}
+              style={[styles.region, active ? styles.regionOn : null]}
+            >
+              {entry?.flag ? (
+                <Text style={styles.flag} allowFontScaling={false}>
+                  {entry.flag}
+                </Text>
+              ) : key === 'GLOBAL' ? (
+                <Globe size={15} color={active ? colors.black : colors.white} />
+              ) : key ? (
+                <MapPin size={15} color={active ? colors.black : colors.white} />
+              ) : null}
+              <MediumText fontSize={13} color={active ? colors.black : colors.white}>
+                {t(key ? `regions.${key}` : 'regions.all')}
+              </MediumText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
       {languages.length === 0 ? (
         <View style={styles.loading}>
           <ActivityIndicator color={colors.white} />
@@ -62,31 +118,46 @@ export function LanguagePicker({ selected, saving = null, onChoose }: LanguagePi
             <EmptyState icon={<Languages size={30} color={colors.white} />} title={t('settings.noLanguage')} />
           }
           renderItem={({ item }) => {
-            const isSelected = item.code === selected;
+            const isSelected = item.code === active;
             return (
               <Pressable
                 accessibilityRole="radio"
                 accessibilityLabel={item.name}
                 accessibilityState={{ selected: isSelected }}
-                onPress={() => onChoose(item.code)}
+                onPress={() => setMarked(item.code)}
                 style={[styles.row, isSelected ? styles.rowSelected : null]}
               >
                 <View style={styles.text}>
-                  <MediumText fontSize={16}>{item.nativeName}</MediumText>
-                  <RegularText fontSize={13} color={colors.gray}>
+                  <MediumText fontSize={16} color={isSelected ? colors.black : undefined}>
+                    {item.nativeName}
+                  </MediumText>
+                  <RegularText fontSize={13} color={isSelected ? colors.ink : colors.gray}>
                     {item.name}
                   </RegularText>
                 </View>
                 {saving === item.code ? (
-                  <ActivityIndicator color={colors.white} />
+                  <ActivityIndicator color={isSelected ? colors.black : colors.white} />
                 ) : isSelected ? (
-                  <Check size={20} color={colors.white} />
+                  <View style={styles.tick}>
+                    <Check size={16} color={colors.pureWhite} strokeWidth={3} />
+                  </View>
                 ) : null}
               </Pressable>
             );
           }}
         />
       )}
+      {changed || saving ? (
+        <Button
+          title={t('common.save')}
+          loading={Boolean(saving)}
+          onPress={() => {
+            if (marked) onChoose(marked);
+            setMarked(null);
+          }}
+          style={styles.save}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -120,6 +191,11 @@ export function LanguageSheet({ visible, title, onClose, ...picker }: LanguageSh
 }
 
 const styles = StyleSheet.create({
+  regionsBar: { flexGrow: 0, marginTop: 10 },
+  regions: { gap: 8, paddingRight: 8 },
+  region: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.card },
+  regionOn: { backgroundColor: colors.pureWhite },
+  flag: { fontSize: 17, lineHeight: 21 },
   flex: { flex: 1 },
   sheet: { flex: 1, backgroundColor: colors.black, paddingHorizontal: 16 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 60 },
@@ -132,9 +208,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: radius.lg,
     backgroundColor: colors.card,
-    borderWidth: 1.5,
-    borderColor: colors.transparent,
   },
-  rowSelected: { borderColor: colors.white },
+  /** The chosen language: a solid white row, not an outline. */
+  rowSelected: { backgroundColor: colors.pureWhite },
+  tick: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
+  save: { marginTop: 8, marginBottom: 8 },
 });

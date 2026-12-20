@@ -210,7 +210,7 @@ export default function CallsScreen() {
         onOpenChange={(side) => setOpenRow(side ? { id: item._id, side } : null)}
       >
       <View style={styles.row}>
-        <Avatar uri={item.peer.profilePictureUrl} name={item.peer.name} size={50} online={item.peer.online} />
+        <Avatar userId={item.peer._id} uri={item.peer.profilePictureUrl} name={item.peer.name} size={50} online={item.peer.online} />
         <View style={styles.text}>
           <BoldText fontSize={16} color={item.peer.deleted ? colors.gray : missed ? MISSED_RED : colors.white} numberOfLines={1}>
             {item.peer.name}

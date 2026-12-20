@@ -1,3 +1,4 @@
+import { playSound } from '@/services/sounds';
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { randomUUID } from 'expo-crypto';
 
@@ -156,7 +157,9 @@ async function deliver(outgoing: Outgoing): Promise<Message> {
     const uploaded = await uploadFile(outgoing.file, outgoing.kind, outgoing.payload.messageId);
     payload = { ...payload, media: { ...payload.media, path: uploaded.path } };
   }
-  return withAck<Message>((ack) => getSocket().emit('sendMessage', payload, ack));
+  const sent = await withAck<Message>((ack) => getSocket().emit('sendMessage', payload, ack));
+  playSound('messageSend');
+  return sent;
 }
 
 /** Adds the message to the chat immediately and sends it in the background. */

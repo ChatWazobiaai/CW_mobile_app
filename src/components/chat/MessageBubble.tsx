@@ -1,4 +1,25 @@
-import { AudioLines, Check, Eye, EyeClosed, EyeOff, Gamepad2, Play, ChevronDown, CircleAlert, CircleDashed, CornerUpLeft, Languages, Coins, IdCard, Forward, Ban, Pencil, MessageSquareText, UserPlus, Contact } from 'lucide-react-native';
+import {
+  AudioLines,
+  Check,
+  Eye,
+  EyeClosed,
+  EyeOff,
+  Gamepad2,
+  Play,
+  ChevronDown,
+  CircleAlert,
+  CircleDashed,
+  CornerUpLeft,
+  Languages,
+  Coins,
+  IdCard,
+  Forward,
+  Ban,
+  Pencil,
+  MessageSquareText,
+  UserPlus,
+  Contact,
+} from 'lucide-react-native';
 import { memo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -7,6 +28,8 @@ import { Avatar, BoldText, MediumText, ProgressBar, RegularText, CachedImage } f
 import { useUploadProgress } from '@/hooks/useUploadProgress';
 import { usePlayback } from '@/services/audioPlayback';
 import { colors, radius } from '@/theme';
+
+import { BigEmoji, ReactionBadge, emojiOnly } from './AnimatedEmoji';
 import type { ContactCard, Message } from '@/types/shared';
 import { formatClock, formatDay, isSameDay } from '@/utils/time';
 
@@ -118,34 +141,27 @@ function MessageBubbleBase({
   const { t } = useTranslation();
   // A voice note's words (or their translation) show right away, so it can simply be read.
   const [showTranscript, setShowTranscript] = useState(true);
-  const [showOriginal, setShowOriginal] = useState(false);
-  // Picking another language means the reader wants to see that translation.
-  useEffect(() => {
-    setShowOriginal(false);
-  }, [translationLabel]);
   const speech = usePlayback(`${message.messageId}:speech`);
   const textColor = mine ? colors.pureWhite : colors.bubbleTheirsText;
   const reactions = summariseReactions(message);
+  // A message of only a few emoji is drawn big and lively, without a bubble behind it.
+  const bigEmoji = message.type === 'text' && !message.deleteTrue && !message.repliedMessageId && !message.forwarded ? emojiOnly(message.text) : null;
 
   const original = message.type === 'voice' ? (message.transcription?.text ?? '') : message.text;
   const translation = translationLanguage ? message.translations[translationLanguage]?.text : undefined;
-  const hasTranslation =
-    Boolean(translation) && translation?.trim().toLowerCase() !== original.trim().toLowerCase();
-  const showingTranslation = hasTranslation && !showOriginal;
-  const shownText = showingTranslation ? (translation ?? '') : original;
+  const hasTranslation = Boolean(translation) && translation?.trim().toLowerCase() !== original.trim().toLowerCase();
   // Preview the first link of the original text (translations may change the address).
   const firstLink = message.type === 'text' && !message.gameInvite ? (linksIn(message.text)[0] ?? null) : null;
-  // Only the people a voice note was sent to can translate it; its sender just sees the words.
-  const canTranslate = !(mine && message.type === 'voice') && translationLanguage !== null && !message.credits && !message.profileCard && original.trim().length > 0 && message.status !== 'pending';
+  // Every message I received with words can be translated, voice notes too (once their words are known), into
+  // any language or Nigerian dialect; with none chosen yet the chip simply offers to translate.
+  const canTranslate = !mine && !message.credits && !message.profileCard && !message.contactCard && !bigEmoji && original.trim().length > 0 && message.status !== 'pending';
   const transcription = message.transcription;
   const isMedia = (message.type === 'image' || message.type === 'video') && !message.viewOnce;
   const [showTimes, setShowTimes] = useState(false);
 
   if (message.deleteTrue) return <DeletedRow message={message} mine={mine} onRecall={onRecall} />;
 
-  const statusLabel = failed
-    ? t('chat.failed')
-    : t(`chat.${message.status === 'pending' ? 'sending' : message.status}`);
+  const statusLabel = failed ? t('chat.failed') : t(`chat.${message.status === 'pending' ? 'sending' : message.status}`);
 
   return (
     <View style={[styles.wrap, mine ? styles.wrapMine : styles.wrapTheirs]}>
@@ -166,276 +182,319 @@ function MessageBubbleBase({
         </View>
       ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint={t('chat.react')}
-        delayLongPress={280}
-        onLongPress={() => onLongPress(message)}
-        onPress={failed ? () => onRetry(message) : undefined}
-        style={[
-          styles.bubble,
-          mine ? styles.bubbleMine : styles.bubbleTheirs,
-          (message.type === 'image' || message.type === 'video') && !message.viewOnce ? styles.bubbleImage : null,
-          reactions.length > 0 ? styles.bubbleWithReactions : null,
-        ]}
-      >
-        {message.viewOnce ? (
-          <ViewOnceRow message={message} mine={mine} onOpen={onOpenViewOnce} />
-        ) : null}
+      {/* The bubble and its reactions share one box, so reactions sit on the bubble's own corner. */}
+      <View style={reactions.length > 0 ? styles.bubbleBoxReacted : null}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('chat.react')}
+          delayLongPress={280}
+          onLongPress={() => onLongPress(message)}
+          onPress={failed ? () => onRetry(message) : undefined}
+          style={[
+            styles.bubble,
+            mine ? styles.bubbleMine : styles.bubbleTheirs,
+            (message.type === 'image' || message.type === 'video') && !message.viewOnce ? styles.bubbleImage : null,
+            bigEmoji ? styles.bubbleEmoji : null,
+          ]}
+        >
+          {message.viewOnce ? <ViewOnceRow message={message} mine={mine} onOpen={onOpenViewOnce} /> : null}
 
-        {message.type === 'video' && message.media && !message.viewOnce ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('chat.playVideo')}
-            delayLongPress={280}
-            onLongPress={() => onLongPress(message)}
-            onPress={() => message.media?.url && onOpenVideo?.(message.media.url)}
-            style={[styles.video, imageSize(message)]}
-          >
-            {message.media.posterUrl ? (
-              <CachedImage uri={message.media.posterUrl} style={[styles.image, imageSize(message)]} resizeMode="cover" />
-            ) : null}
-            <View style={styles.playBadge}>
-              <Play size={22} color={colors.black} fill={colors.black} />
-            </View>
-            {message.media.durationMs ? (
-              <View style={styles.videoTime}>
-                <MediumText fontSize={12} color={colors.pureWhite}>
-                  {formatClip(message.media.durationMs)}
-                </MediumText>
+          {message.type === 'video' && message.media && !message.viewOnce ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('chat.playVideo')}
+              delayLongPress={280}
+              onLongPress={() => onLongPress(message)}
+              onPress={() => message.media?.url && onOpenVideo?.(message.media.url)}
+              style={[styles.video, imageSize(message)]}
+            >
+              {message.media.posterUrl ? <CachedImage uri={message.media.posterUrl} style={[styles.image, imageSize(message)]} resizeMode="cover" /> : null}
+              <View style={styles.playBadge}>
+                <Play size={22} color={colors.black} fill={colors.black} />
               </View>
-            ) : null}
-          </Pressable>
-        ) : null}
+              {message.media.durationMs ? (
+                <View style={styles.videoTime}>
+                  <MediumText fontSize={12} color={colors.pureWhite}>
+                    {formatClip(message.media.durationMs)}
+                  </MediumText>
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
 
-        {message.type === 'image' && message.media && !message.viewOnce ? (
-          <Pressable
-            accessibilityRole="imagebutton"
-            accessibilityLabel={t('chat.photo')}
-            delayLongPress={280}
-            onLongPress={() => onLongPress(message)}
-            onPress={() => message.media && onOpenImage(message.media.url)}
-          >
-            <CachedImage uri={message.media.url} style={[styles.image, imageSize(message)]} resizeMode="cover" />
-          </Pressable>
-        ) : null}
+          {message.type === 'image' && message.media && !message.viewOnce ? (
+            <Pressable
+              accessibilityRole="imagebutton"
+              accessibilityLabel={t('chat.photo')}
+              delayLongPress={280}
+              onLongPress={() => onLongPress(message)}
+              onPress={() => message.media && onOpenImage(message.media.url)}
+            >
+              <CachedImage uri={message.media.url} style={[styles.image, imageSize(message)]} resizeMode="cover" />
+            </Pressable>
+          ) : null}
 
-        {message.type === 'voice' && message.media ? (
-          <View style={styles.voice}>
-            <View style={styles.voiceRow}>
-              <VoiceNotePlayer
-                playbackKey={`${message.messageId}:voice`}
-                url={message.media.url}
-                durationMs={message.media.durationMs ?? 0}
-                waveform={message.media.waveform}
-                mine={mine}
-                playLabel={t('chat.voiceNote')}
-                pauseLabel={t('chat.voiceNote')}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('chat.transcript')}
-                hitSlop={8}
-                onPress={() => setShowTranscript((value) => !value)}
-                style={[styles.aa, { borderColor: mine ? '#FFFFFF66' : '#00000033' }]}
-              >
-                <BoldText fontSize={12} color={textColor}>
-                  Aa
-                </BoldText>
-              </Pressable>
-            </View>
-            {hasTranslation || showTranscript ? (
-              <RegularText fontSize={14} color={textColor} selectable>
-                {hasTranslation
-                  ? shownText
-                  : transcription?.status === 'done'
+          {message.type === 'voice' && message.media ? (
+            <View style={styles.voice}>
+              <View style={styles.voiceRow}>
+                <VoiceNotePlayer
+                  playbackKey={`${message.messageId}:voice`}
+                  url={message.media.url}
+                  durationMs={message.media.durationMs ?? 0}
+                  waveform={message.media.waveform}
+                  mine={mine}
+                  playLabel={t('chat.voiceNote')}
+                  pauseLabel={t('chat.voiceNote')}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('chat.transcript')}
+                  hitSlop={8}
+                  onPress={() => setShowTranscript((value) => !value)}
+                  style={[styles.aa, { borderColor: mine ? '#FFFFFF66' : '#00000033' }]}
+                >
+                  <BoldText fontSize={12} color={textColor}>
+                    Aa
+                  </BoldText>
+                </Pressable>
+              </View>
+              {showTranscript ? (
+                <RegularText fontSize={14} color={textColor} selectable>
+                  {transcription?.status === 'done'
                     ? transcription.text.trim() || t('chat.noWordsHeard')
                     : transcription?.status === 'failed'
                       ? t('chat.transcriptionFailed')
                       : t('chat.transcribing')}
-              </RegularText>
-            ) : null}
-          </View>
-        ) : null}
-
-        {mine && message.media && message.status === 'pending' && !failed ? (
-          <UploadBar messageId={message.messageId} label={t('chat.sending')} />
-        ) : null}
-
-        {message.credits && !message.deleteTrue ? (
-          <View style={styles.coins} accessible accessibilityLabel={message.credits.recipients?.length ? `${t('shareCredits.cwc', { count: message.credits.amount, amount: formatCoins(message.credits.amount) })}, ${t('groupCoins.cardTo', { names: message.credits.recipients.map((r) => r.name).join(', ') })}` : mine ? t('shareCredits.cardSent', { count: message.credits.amount, amount: formatCoins(message.credits.amount) }) : t('shareCredits.cardReceived', { count: message.credits.amount, amount: formatCoins(message.credits.amount) })}>
-            <View style={[styles.coinIcon, { backgroundColor: mine ? colors.pureWhite : colors.black }]}>
-              <Coins size={20} color={mine ? colors.black : colors.white} />
+                </RegularText>
+              ) : null}
+              {hasTranslation ? <TranslatedText text={translation!} color={textColor} mine={mine} label={translationLabel} /> : null}
             </View>
-            <View style={styles.coinText}>
-              <BoldText fontSize={22} color={textColor}>
-                {t('shareCredits.cwc', { count: message.credits.amount, amount: formatCoins(message.credits.amount) })}
-              </BoldText>
-              <RegularText fontSize={12} color={textColor} style={styles.dim}>
-                {message.credits.recipients?.length
-                  ? t('groupCoins.cardTo', { names: namesLine(message.credits.recipients.map((r) => r.name), t('groupCoins.andMore', { count: message.credits.recipients.length - 3 })) })
+          ) : null}
+
+          {mine && message.media && message.status === 'pending' && !failed ? <UploadBar messageId={message.messageId} label={t('chat.sending')} /> : null}
+
+          {message.credits && !message.deleteTrue ? (
+            <View
+              style={styles.coins}
+              accessible
+              accessibilityLabel={
+                message.credits.recipients?.length
+                  ? `${t('shareCredits.cwc', { count: message.credits.amount, amount: formatCoins(message.credits.amount) })}, ${t('groupCoins.cardTo', { names: message.credits.recipients.map((r) => r.name).join(', ') })}`
                   : mine
-                    ? t('shareCredits.cardSentShort')
-                    : t('shareCredits.cardReceivedShort')}
-              </RegularText>
-            </View>
-          </View>
-        ) : null}
-
-        {message.contactCard ? (
-          <View style={[styles.profileCard, { backgroundColor: mine ? '#FFFFFF1F' : '#0000000D' }]}>
-            {/* Says what this is: someone's contact being passed on, not the sender's own card. */}
-            <View style={styles.contactLabel}>
-              <Contact size={13} color={textColor} />
-              <MediumText fontSize={12} color={textColor} style={styles.dim}>
-                {t('chat.sharedContact')}
-              </MediumText>
-            </View>
-            <View style={styles.profileTop}>
-              <Avatar uri={message.contactCard.profilePictureUrl} name={message.contactCard.name} size={44} />
-              <View style={styles.profileText}>
-                <BoldText fontSize={15} color={textColor} numberOfLines={1}>
-                  {message.contactCard.name}
-                </BoldText>
-                <RegularText fontSize={13} color={textColor} numberOfLines={1} style={styles.dim}>
-                  {message.contactCard.phoneNumber}
-                </RegularText>
-              </View>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              disabled={!onOpenContact}
-              onPress={() => onOpenContact?.(message.contactCard!)}
-              style={({ pressed }) => [styles.profileOpen, { borderTopColor: mine ? '#FFFFFF33' : '#00000014', opacity: pressed ? 0.7 : 1 }]}
+                    ? t('shareCredits.cardSent', {
+                        count: message.credits.amount,
+                        amount: formatCoins(message.credits.amount),
+                      })
+                    : t('shareCredits.cardReceived', {
+                        count: message.credits.amount,
+                        amount: formatCoins(message.credits.amount),
+                      })
+              }
             >
-              {message.contactCard.userId ? <MessageSquareText size={15} color={textColor} /> : <UserPlus size={15} color={textColor} />}
-              <MediumText fontSize={13} color={textColor}>
-                {t(message.contactCard.userId ? 'profile.message' : 'common.invite')}
-              </MediumText>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {message.profileCard && !message.deleteTrue ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('proProfile.openCard', { name: message.profileCard.name })}
-            disabled={!onOpenProfile}
-            onPress={() => onOpenProfile?.(message.profileCard!.userId)}
-            style={({ pressed }) => [styles.profileCard, { backgroundColor: mine ? '#FFFFFF1F' : '#0000000D', opacity: pressed ? 0.8 : 1 }]}
-          >
-            <View style={styles.profileTop}>
-              <Avatar uri={message.profileCard.profilePictureUrl} name={message.profileCard.name} size={44} />
-              <View style={styles.profileText}>
-                <BoldText fontSize={15} color={textColor} numberOfLines={1}>
-                  {message.profileCard.name}
+              <View style={[styles.coinIcon, { backgroundColor: mine ? colors.pureWhite : colors.black }]}>
+                <Coins size={20} color={mine ? colors.black : colors.white} />
+              </View>
+              <View style={styles.coinText}>
+                <BoldText fontSize={22} color={textColor}>
+                  {t('shareCredits.cwc', {
+                    count: message.credits.amount,
+                    amount: formatCoins(message.credits.amount),
+                  })}
                 </BoldText>
-                <RegularText fontSize={13} color={textColor} numberOfLines={2} style={styles.dim}>
-                  {message.profileCard.title}
+                <RegularText fontSize={12} color={textColor} style={styles.dim}>
+                  {message.credits.recipients?.length
+                    ? t('groupCoins.cardTo', {
+                        names: namesLine(
+                          message.credits.recipients.map((r) => r.name),
+                          t('groupCoins.andMore', {
+                            count: message.credits.recipients.length - 3,
+                          }),
+                        ),
+                      })
+                    : mine
+                      ? t('shareCredits.cardSentShort')
+                      : t('shareCredits.cardReceivedShort')}
                 </RegularText>
-                {message.profileCard.handle ? (
-                  <RegularText fontSize={12} color={textColor} style={styles.dim}>
-                    @{message.profileCard.handle}
-                  </RegularText>
-                ) : null}
               </View>
             </View>
-            <View style={[styles.profileOpen, { borderTopColor: mine ? '#FFFFFF33' : '#00000014' }]}>
-              <IdCard size={15} color={textColor} />
-              <MediumText fontSize={13} color={textColor}>
-                {t('proProfile.viewProfile')}
-              </MediumText>
-            </View>
-          </Pressable>
-        ) : null}
+          ) : null}
 
-        {message.text && !message.credits && !message.profileCard && !message.contactCard ? (
-          <BoldText fontSize={15} color={textColor} selectable style={message.type === 'image' ? styles.caption : null}>
-            {onOpenLink
-              ? splitLinks(shownText || message.text).map((part, index) =>
-                  part.url ? (
-                    <BoldText key={index} fontSize={15} color={textColor} style={styles.link} onPress={() => onOpenLink(part.url!)}>
-                      {part.text}
-                    </BoldText>
-                  ) : (
-                    part.text
-                  ),
-                )
-              : shownText || message.text}
-          </BoldText>
-        ) : null}
-
-        {firstLink && onOpenLink && !message.deleteTrue ? <LinkPreviewCard url={firstLink} mine={mine} onOpen={onOpenLink} /> : null}
-
-        {message.gameInvite && onOpenGame ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => onOpenGame(message)}
-            style={({ pressed }) => [styles.game, { backgroundColor: mine ? colors.pureWhite : colors.black, opacity: pressed ? 0.8 : 1 }]}
-          >
-            <Gamepad2 size={16} color={mine ? colors.black : colors.white} />
-            <MediumText fontSize={14} color={mine ? colors.black : colors.white}>
-              {mine ? t('games.openTable') : t('games.playInvite')}
-            </MediumText>
-          </Pressable>
-        ) : null}
-
-        {/* Time, delivery state and its word sit inside the message. On my messages a tap shows
-            when it was sent, delivered and read. */}
-        {mine && showTimes ? (
-          <View style={[styles.times, isMedia ? styles.inMetaMedia : null]}>
-            {(
-              [
-                ['sent', message.status === 'pending' ? null : message.timestamp],
-                ['delivered', message.deliveredAt],
-                ['read', message.readAt],
-              ] as const
-            ).map(([step, at]) => (
-              <View key={step} style={styles.timeRow}>
-                <RegularText fontSize={11} color={META_ON_DARK}>
-                  {t(`chat.${step}`)}
-                </RegularText>
-                <MediumText fontSize={11} color={at ? colors.pureWhite : META_ON_DARK}>
-                  {at ? stamp(at) : '—'}
+          {message.contactCard ? (
+            <View style={[styles.profileCard, { backgroundColor: mine ? '#FFFFFF1F' : '#0000000D' }]}>
+              {/* Says what this is: someone's contact being passed on, not the sender's own card. */}
+              <View style={styles.contactLabel}>
+                <Contact size={13} color={textColor} />
+                <MediumText fontSize={12} color={textColor} style={styles.dim}>
+                  {t('chat.sharedContact')}
                 </MediumText>
               </View>
-            ))}
-          </View>
-        ) : null}
-        <Pressable
-          accessibilityRole={mine ? 'button' : undefined}
-          accessibilityLabel={mine ? statusLabel : undefined}
-          disabled={!mine || failed}
-          hitSlop={8}
-          onPress={() => setShowTimes((value) => !value)}
-          style={[styles.inMeta, isMedia ? styles.inMetaMedia : null]}
-        >
-          {message.editingTrue ? (
-            <RegularText fontSize={11} color={mine ? META_ON_DARK : colors.gray}>
-              {t('chat.edited')}
-            </RegularText>
+              <View style={styles.profileTop}>
+                <Avatar uri={message.contactCard.profilePictureUrl} name={message.contactCard.name} size={44} />
+                <View style={styles.profileText}>
+                  <BoldText fontSize={15} color={textColor} numberOfLines={1}>
+                    {message.contactCard.name}
+                  </BoldText>
+                  <RegularText fontSize={13} color={textColor} numberOfLines={1} style={styles.dim}>
+                    {message.contactCard.phoneNumber}
+                  </RegularText>
+                </View>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                disabled={!onOpenContact}
+                onPress={() => onOpenContact?.(message.contactCard!)}
+                style={({ pressed }) => [
+                  styles.profileOpen,
+                  {
+                    borderTopColor: mine ? '#FFFFFF33' : '#00000014',
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                {message.contactCard.userId ? <MessageSquareText size={15} color={textColor} /> : <UserPlus size={15} color={textColor} />}
+                <MediumText fontSize={13} color={textColor}>
+                  {t(message.contactCard.userId ? 'profile.message' : 'common.invite')}
+                </MediumText>
+              </Pressable>
+            </View>
           ) : null}
-          <RegularText fontSize={11} color={mine ? META_ON_DARK : colors.gray}>
-            {formatClock(message.timestamp)}
-          </RegularText>
-          {mine ? <StatusIcon message={message} failed={failed} /> : null}
-          {mine && (showStatusLabel || failed || showTimes) ? (
-            <MediumText fontSize={11} color={failed ? colors.pureWhite : META_ON_DARK}>
-              {statusLabel}
-            </MediumText>
+
+          {message.profileCard && !message.deleteTrue ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('proProfile.openCard', {
+                name: message.profileCard.name,
+              })}
+              disabled={!onOpenProfile}
+              onPress={() => onOpenProfile?.(message.profileCard!.userId)}
+              style={({ pressed }) => [
+                styles.profileCard,
+                {
+                  backgroundColor: mine ? '#FFFFFF1F' : '#0000000D',
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <View style={styles.profileTop}>
+                <Avatar userId={message.profileCard.userId} uri={message.profileCard.profilePictureUrl} name={message.profileCard.name} size={44} />
+                <View style={styles.profileText}>
+                  <BoldText fontSize={15} color={textColor} numberOfLines={1}>
+                    {message.profileCard.name}
+                  </BoldText>
+                  <RegularText fontSize={13} color={textColor} numberOfLines={2} style={styles.dim}>
+                    {message.profileCard.title}
+                  </RegularText>
+                  {message.profileCard.handle ? (
+                    <RegularText fontSize={12} color={textColor} style={styles.dim}>
+                      @{message.profileCard.handle}
+                    </RegularText>
+                  ) : null}
+                </View>
+              </View>
+              <View style={[styles.profileOpen, { borderTopColor: mine ? '#FFFFFF33' : '#00000014' }]}>
+                <IdCard size={15} color={textColor} />
+                <MediumText fontSize={13} color={textColor}>
+                  {t('proProfile.viewProfile')}
+                </MediumText>
+              </View>
+            </Pressable>
+          ) : null}
+
+          {bigEmoji ? <BigEmoji emoji={bigEmoji} /> : null}
+          {message.text && !bigEmoji && !message.credits && !message.profileCard && !message.contactCard ? (
+            <BoldText fontSize={15} color={textColor} selectable style={message.type === 'image' ? styles.caption : null}>
+              {onOpenLink
+                ? splitLinks(message.text).map((part, index) =>
+                    part.url ? (
+                      <BoldText key={index} fontSize={15} color={textColor} style={styles.link} onPress={() => onOpenLink(part.url!)}>
+                        {part.text}
+                      </BoldText>
+                    ) : (
+                      part.text
+                    ),
+                  )
+                : message.text}
+            </BoldText>
+          ) : null}
+          {/* Received in two forms at once: the words as sent, and their translation beneath. */}
+          {message.type !== 'voice' && hasTranslation && message.text ? <TranslatedText text={translation!} color={textColor} mine={mine} label={translationLabel} /> : null}
+
+          {firstLink && onOpenLink && !message.deleteTrue ? <LinkPreviewCard url={firstLink} mine={mine} onOpen={onOpenLink} /> : null}
+
+          {message.gameInvite && onOpenGame ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onOpenGame(message)}
+              style={({ pressed }) => [
+                styles.game,
+                {
+                  backgroundColor: mine ? colors.pureWhite : colors.black,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Gamepad2 size={16} color={mine ? colors.black : colors.white} />
+              <MediumText fontSize={14} color={mine ? colors.black : colors.white}>
+                {mine ? t('games.openTable') : t('games.playInvite')}
+              </MediumText>
+            </Pressable>
+          ) : null}
+
+          {/* Time, delivery state and its word sit inside the message. On my messages a tap shows
+            when it was sent, delivered and read. */}
+          {mine && showTimes ? (
+            <View style={[styles.times, isMedia ? styles.inMetaMedia : null]}>
+              {(
+                [
+                  ['sent', message.status === 'pending' ? null : message.timestamp],
+                  ['delivered', message.deliveredAt],
+                  ['read', message.readAt],
+                ] as const
+              ).map(([step, at]) => (
+                <View key={step} style={styles.timeRow}>
+                  <RegularText fontSize={11} color={META_ON_DARK}>
+                    {t(`chat.${step}`)}
+                  </RegularText>
+                  <MediumText fontSize={11} color={at ? colors.pureWhite : META_ON_DARK}>
+                    {at ? stamp(at) : '—'}
+                  </MediumText>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <Pressable
+            accessibilityRole={mine ? 'button' : undefined}
+            accessibilityLabel={mine ? statusLabel : undefined}
+            disabled={!mine || failed}
+            hitSlop={8}
+            onPress={() => setShowTimes((value) => !value)}
+            style={[styles.inMeta, isMedia ? styles.inMetaMedia : null]}
+          >
+            {message.editingTrue ? (
+              <RegularText fontSize={11} color={mine ? META_ON_DARK : colors.gray}>
+                {t('chat.edited')}
+              </RegularText>
+            ) : null}
+            <RegularText fontSize={11} color={mine ? META_ON_DARK : colors.gray}>
+              {formatClock(message.timestamp)}
+            </RegularText>
+            {mine ? <StatusIcon message={message} failed={failed} /> : null}
+            {mine && (showStatusLabel || failed || showTimes) ? (
+              <MediumText fontSize={11} color={failed ? colors.pureWhite : META_ON_DARK}>
+                {statusLabel}
+              </MediumText>
+            ) : null}
+          </Pressable>
+
+          {reactions.length > 0 ? (
+            <View style={[styles.reactions, mine ? styles.reactionsMine : styles.reactionsTheirs]}>
+              {reactions.map((reaction, index) => (
+                <ReactionBadge key={reaction.emoji} emoji={reaction.emoji} count={reaction.count} onMine={mine} index={index} />
+              ))}
+            </View>
           ) : null}
         </Pressable>
-
-        {reactions.length > 0 ? (
-          <View style={[styles.reactions, mine ? styles.reactionsMine : styles.reactionsTheirs]}>
-            {reactions.map((reaction) => (
-              <MediumText key={reaction.emoji} fontSize={12} color={colors.black}>
-                {reaction.count > 1 ? `${reaction.emoji} ${reaction.count}` : reaction.emoji}
-              </MediumText>
-            ))}
-          </View>
-        ) : null}
-      </Pressable>
+      </View>
 
       {canTranslate ? (
         <View style={styles.translation}>
@@ -456,39 +515,38 @@ function MessageBubbleBase({
           {hasTranslation ? (
             <Pressable
               accessibilityRole="button"
-              hitSlop={6}
-              onPress={() => setShowOriginal((value) => !value)}
-              style={styles.chip}
-            >
-              <MediumText fontSize={12} color={colors.black}>
-                {showOriginal ? t('chat.showTranslation') : t('chat.showOriginal')}
-              </MediumText>
-            </Pressable>
-          ) : null}
-          {hasTranslation ? (
-            <Pressable
-              accessibilityRole="button"
               accessibilityLabel={t('chat.hear')}
               hitSlop={6}
               onPress={() => onSpeak(message)}
               style={[styles.speak, speech.playing ? styles.speakActive : null]}
             >
-              {preparingAudio ? (
-                <ActivityIndicator size="small" color={colors.pureWhite} />
-              ) : (
-                <AudioLines size={15} color={colors.pureWhite} />
-              )}
+              {preparingAudio ? <ActivityIndicator size="small" color={colors.pureWhite} /> : <AudioLines size={15} color={colors.pureWhite} />}
             </Pressable>
           ) : null}
         </View>
       ) : null}
-
-
     </View>
   );
 }
 
 export const MessageBubble = memo(MessageBubbleBase);
+
+/** The translation under the original, set apart by a thin line and the language it is in. */
+function TranslatedText({ text, color, mine, label }: { text: string; color: string; mine: boolean; label: string }) {
+  return (
+    <View style={[styles.translated, { borderTopColor: mine ? '#FFFFFF33' : '#00000018' }]}>
+      <View style={styles.translatedLabel}>
+        <Languages size={11} color={color} />
+        <MediumText fontSize={11} color={color} style={styles.dim} numberOfLines={1}>
+          {label}
+        </MediumText>
+      </View>
+      <RegularText fontSize={15} color={color} selectable>
+        {text}
+      </RegularText>
+    </View>
+  );
+}
 
 const formatClip = (ms: number) => {
   const total = Math.round(ms / 1000);
@@ -557,9 +615,7 @@ function ViewOnceRow({ message, mine, onOpen }: { message: Message; mine: boolea
       onPress={() => onOpen?.(message)}
       style={({ pressed }) => [styles.once, { opacity: pressed ? 0.7 : 1 }]}
     >
-      <View style={[styles.onceIcon, { borderColor: color }]}>
-        {opened ? <EyeOff size={14} color={color} /> : <Eye size={14} color={color} />}
-      </View>
+      <View style={[styles.onceIcon, { borderColor: color }]}>{opened ? <EyeOff size={14} color={color} /> : <Eye size={14} color={color} />}</View>
       <MediumText fontSize={14} color={color}>
         {label}
       </MediumText>
@@ -567,29 +623,114 @@ function ViewOnceRow({ message, mine, onOpen }: { message: Message; mine: boolea
   );
 }
 
-
 /** "Ada, Bayo, Chi" or "Ada, Bayo, Chi and 2 more". */
 function namesLine(names: string[], more: string): string {
   return names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} ${more}`;
 }
 
 const styles = StyleSheet.create({
-  contactLabel: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingTop: 10 },
+  translated: {
+    marginTop: 6,
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 3,
+  },
+  translatedLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  contactLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingTop: 10,
+  },
   coinText: { flexShrink: 1 },
-  coins: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4, paddingRight: 8 },
-  coinIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  coins: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 4,
+    paddingRight: 8,
+  },
+  coinIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dim: { opacity: 0.75 },
-  profileCard: { borderRadius: radius.md, overflow: 'hidden', minWidth: 220, maxWidth: 280 },
-  profileTop: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
+  profileCard: {
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    minWidth: 220,
+    maxWidth: 280,
+  },
+  profileTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+  },
   profileText: { flex: 1, gap: 1 },
-  profileOpen: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 9, borderTopWidth: 1 },
+  profileOpen: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderTopWidth: 1,
+  },
   link: { textDecorationLine: 'underline' },
-  once: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
-  onceIcon: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
-  video: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' },
-  playBadge: { position: 'absolute', width: 48, height: 48, borderRadius: 24, backgroundColor: '#FFFFFFE6', alignItems: 'center', justifyContent: 'center' },
-  videoTime: { position: 'absolute', right: 8, bottom: 8, backgroundColor: '#000000B3', borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 2 },
-  game: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 8, paddingVertical: 9, paddingHorizontal: 14, borderRadius: radius.pill },
+  once: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  onceIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  video: {
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: '#000000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playBadge: {
+    position: 'absolute',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFFE6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoTime: {
+    position: 'absolute',
+    right: 8,
+    bottom: 8,
+    backgroundColor: '#000000B3',
+    borderRadius: radius.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  game: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+  },
   upload: { marginTop: 8 },
   wrap: { maxWidth: '84%', marginVertical: 3, gap: 4 },
   wrapMine: { alignSelf: 'flex-end', alignItems: 'flex-end' },
@@ -633,33 +774,69 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.white,
   },
-  forwardedRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5, marginBottom: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill, backgroundColor: colors.card },
+  forwardedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    marginBottom: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+  },
   forwardedMine: { alignSelf: 'flex-end' },
-  bubble: { borderRadius: radius.xl, paddingHorizontal: 16, paddingVertical: 12 },
-  bubbleMine: { backgroundColor: colors.bubbleMine, borderBottomRightRadius: 8 },
-  bubbleTheirs: { backgroundColor: colors.bubbleTheirs, borderBottomLeftRadius: 8 },
+  bubble: {
+    borderRadius: radius.xl,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  bubbleMine: {
+    backgroundColor: colors.bubbleMine,
+    borderBottomRightRadius: 8,
+  },
+  bubbleTheirs: {
+    backgroundColor: colors.bubbleTheirs,
+    borderBottomLeftRadius: 8,
+  },
   bubbleImage: { padding: 4 },
-  bubbleWithReactions: { marginBottom: 10 },
+  // Reactions straddle the top corner: half above the bubble, half on its edge, clear of the words.
+  // Room above for the top half of the reactions, which straddle the bubble's top corner.
+  bubbleBoxReacted: { marginTop: 22 },
   image: { borderRadius: 20, backgroundColor: colors.grayFaded },
   caption: { paddingHorizontal: 10, paddingVertical: 8 },
   voice: { gap: 8 },
   voiceRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  aa: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  aa: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Sitting on the bubble's top corner, with no pill behind them: top-left on mine, top-right on theirs.
+  bubbleEmoji: {
+    backgroundColor: 'transparent',
+    paddingHorizontal: 2,
+    paddingVertical: 0,
+  },
   reactions: {
     position: 'absolute',
-    bottom: -12,
+    top: -22,
+    zIndex: 2,
     flexDirection: 'row',
-    gap: 4,
-    backgroundColor: colors.pureWhite,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: '#00000022',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    gap: 2,
   },
-  reactionsMine: { right: 12 },
-  reactionsTheirs: { left: 12 },
-  translation: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, paddingHorizontal: 4 },
+  reactionsMine: { left: -22 },
+  reactionsTheirs: { right: -22 },
+  translation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingHorizontal: 4,
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -681,10 +858,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   speakActive: { backgroundColor: colors.gray },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6 },
-  inMeta: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 4, marginTop: 4 },
+  meta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 6,
+  },
+  inMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    gap: 4,
+    marginTop: 4,
+  },
   inMetaMedia: { paddingHorizontal: 10, paddingBottom: 6 },
-  times: { gap: 2, marginTop: 8, paddingTop: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#FFFFFF40' },
+  times: {
+    gap: 2,
+    marginTop: 8,
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#FFFFFF40',
+  },
   timeRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
   metaWithReactions: { marginTop: 2 },
 });

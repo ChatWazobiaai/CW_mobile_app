@@ -1,4 +1,5 @@
 import '@/i18n';
+import { ScreenGuard } from '@/components/ScreenGuard';
 
 import { useFonts } from 'expo-font';
 import { Stack, useSegments } from 'expo-router';
@@ -94,6 +95,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
       <Stack.Screen name="call/[id]" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="browser" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+      <Stack.Screen name="guide" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="group-call" options={{ animation: 'fade', gestureEnabled: false }} />
     </Stack>
   );
@@ -116,6 +118,7 @@ export default function RootLayout() {
                     <CreditsProvider>
                       <RootNavigator fontsReady={fontsLoaded || fontError !== null} />
                       <WarningWatcher />
+                      <ScreenGuard />
                     </CreditsProvider>
                   </StudioJobsProvider>
                 </ScheduleProvider>

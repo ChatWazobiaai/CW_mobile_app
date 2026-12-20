@@ -196,6 +196,10 @@ export const api = {
   updateProfile: (changes: ProfileUpdate) =>
     request<{ user: User }>({ method: 'PUT', url: '/api/auth/update', data: changes }).then((data) => data.user),
 
+  /** The app's texts in an extra language: ready, or still being translated (ask again shortly). */
+  appLanguage: (code: string) =>
+    request<{ status: 'pending' | 'ready' | 'failed'; version: string; strings?: Record<string, string> }>({ method: 'GET', url: `/api/meta/app-language/${encodeURIComponent(code)}` }),
+
   languages: () =>
     request<{ languages: LanguageOption[] }>({ method: 'GET', url: '/api/meta/languages' }).then(
       (data) => data.languages,

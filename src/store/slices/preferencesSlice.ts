@@ -24,7 +24,8 @@ interface PreferencesState extends Persisted {
 }
 
 const defaults: Persisted = {
-  floatingButtonSize: 2,
+  // The largest size by default.
+  floatingButtonSize: FLOATING_SIZE_MAX,
   showFloatingButton: true,
   translationOn: true,
   studioWelcomeSeen: false,

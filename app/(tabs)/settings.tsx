@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from "@/hooks/useRouter";
-import { Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, Volume2, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Phone, Mail, Megaphone, Gamepad2, Radar, UsersRound } from 'lucide-react-native';
+import { ArrowLeftRight, CircleHelp, Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, Volume2, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Phone, Mail, Megaphone, Gamepad2, Radar, UsersRound, ChevronRight } from 'lucide-react-native';
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Switch, View, AppState } from 'react-native';
 
 import {
   Avatar,
   BoldText,
+  IconButton,
   RegularText,
   Screen,
   SettingsGroup,
   SettingsRow,
 } from "@/components/ui";
 import { useLanguageName } from "@/hooks/useLanguageName";
-import { NATIVE_LANGUAGE_NAMES, currentLanguage } from "@/i18n";
+import { builtInLanguageName, currentLanguage } from "@/i18n";
 import { useCredits } from "@/providers/CreditsProvider";
 import { useDialog } from "@/providers/DialogProvider";
 import { useToast } from "@/providers/ToastProvider";
@@ -126,7 +127,13 @@ export default function SettingsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
       >
-        <BoldText fontSize={28}>{t("settings.title")}</BoldText>
+        <View style={styles.titleRow}>
+          <BoldText fontSize={28}>{t("settings.title")}</BoldText>
+          {/* One tap to switch or add an account. */}
+          <IconButton label={t("accounts.title")} onPress={() => router.push("/settings/accounts")} size={42}>
+            <ArrowLeftRight size={19} color={colors.white} />
+          </IconButton>
+        </View>
 
         <Pressable
           accessibilityRole="button"
@@ -149,40 +156,28 @@ export default function SettingsScreen() {
           </View>
         </Pressable>
 
-        <SettingsGroup>
-          <SettingsRow
-            icon={<Coins size={18} color={colors.white} />}
-            title={t("settings.credits")}
-            hint={
-              credits === null
-                ? undefined
-                : credits.balance === null
-                  ? t("settings.creditsUnlimited")
-                  : t("settings.creditsLeft", { count: credits.balance })
-            }
-            onPress={() => router.push("/pricing")}
-          />
-          <SettingsRow
-            icon={<UsersRound size={18} color={colors.white} />}
-            title={t("accounts.title")}
-            hint={t("accounts.hint")}
-            onPress={() => router.push("/settings/accounts")}
-          />
-          <SettingsRow
-            icon={<Radar size={18} color={colors.white} />}
-            title={t("tapConnect.title")}
-            hint={t("tapConnect.settingsHint")}
-            onPress={() => router.push("/tapconnect")}
-          />
-          <SettingsRow
-            icon={<Users size={18} color={colors.white} />}
-            title={t("contacts.title")}
-            hint={t("contacts.settingsHint")}
-            onPress={() => router.push("/contacts")}
-          />
-        </SettingsGroup>
+        {/* TapConnect stands apart at the top, a white card with its green radar, so it is easy to find. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t("tapConnect.title")}. ${t("tapConnect.settingsHint")}`}
+          onPress={() => router.push("/tapconnect")}
+          style={({ pressed }) => [styles.tapCard, pressed ? styles.pressed : null]}
+        >
+          <View style={styles.tapIcon}>
+            <Radar size={24} color={colors.pureWhite} />
+          </View>
+          <View style={styles.tapText}>
+            <BoldText fontSize={18} color={colors.black}>
+              {t("tapConnect.title")}
+            </BoldText>
+            <RegularText fontSize={13} color={colors.ink}>
+              {t("tapConnect.settingsHint")}
+            </RegularText>
+          </View>
+          <ChevronRight size={22} color={colors.black} />
+        </Pressable>
 
-        <SettingsGroup title={t('settings.identity')}>
+        <SettingsGroup title={t("settings.identity")}>
           <SettingsRow
             icon={<AtSign size={18} color={colors.primary} />}
             title={t('username.title')}
@@ -208,50 +203,18 @@ export default function SettingsScreen() {
             onPress={() => router.push({ pathname: '/pro-profile/[id]', params: { id: 'me' } })}
           />
           <SettingsRow
-            icon={<Coins size={18} color={colors.primary} />}
-            title={t('shareCredits.title')}
-            hint={t('shareCredits.settingsHint')}
-            onPress={() => router.push('/credits/share')}
-          />
-          <SettingsRow
-            icon={<KeyRound size={18} color={colors.primary} />}
-            title={t('pin.title')}
-            value={user?.transferPinSet ? t('pin.on') : t('pin.off')}
-            onPress={() => router.push('/settings/transfer-pin')}
-          />
-          <SettingsRow
-            icon={<Ban size={18} color={colors.primary} />}
-            title={t('block.listTitle')}
-            value={blocked.length ? String(blocked.length) : undefined}
-            onPress={() => router.push('/settings/blocked')}
-          />
-          <SettingsRow
-            icon={<ShieldAlert size={18} color={colors.primary} />}
-            title={t('warnings.title')}
-            value={unreadWarnings ? t('warnings.unread', { count: unreadWarnings }) : undefined}
-            onPress={() => router.push('/settings/warnings')}
+            icon={<UsersRound size={18} color={colors.white} />}
+            title={t("accounts.title")}
+            hint={t("accounts.hint")}
+            onPress={() => router.push("/settings/accounts")}
           />
         </SettingsGroup>
 
-        {user?.isAdmin ? (
-          <SettingsGroup title={t('admin.title')}>
-            <SettingsRow icon={<Megaphone size={18} color={colors.primary} />} title={t('admin.open')} hint={t('admin.openHint')} onPress={() => router.push('/admin')} />
-          </SettingsGroup>
-        ) : null}
-
-        <SettingsGroup title={t("settings.preferences")}>
-          {fullScreenBlocked ? (
-            <SettingsRow
-              icon={<PhoneCall size={18} color={colors.primary} />}
-              title={t('calls.fullScreenTitle')}
-              hint={t('calls.fullScreenHint')}
-              onPress={openFullScreenCallSettings}
-            />
-          ) : null}
+        <SettingsGroup title={t("settings.languageGroup")}>
           <SettingsRow
             icon={<Globe size={18} color={colors.primary} />}
             title={t("settings.appLanguage")}
-            value={NATIVE_LANGUAGE_NAMES[currentLanguage()]}
+            value={builtInLanguageName(currentLanguage()) ?? languageName(currentLanguage())}
             onPress={() => router.push("/settings/language")}
           />
           <SettingsRow
@@ -282,6 +245,17 @@ export default function SettingsScreen() {
             onPress={chooseReadAloudVoice}
             value={user?.readAloudVoice === "uncle" ? t("assistant.uncleTitle") : t("assistant.title")}
           />
+        </SettingsGroup>
+
+        <SettingsGroup title={t("settings.chatsCallsGroup")}>
+          {fullScreenBlocked ? (
+            <SettingsRow
+              icon={<PhoneCall size={18} color={colors.primary} />}
+              title={t('calls.fullScreenTitle')}
+              hint={t('calls.fullScreenHint')}
+              onPress={openFullScreenCallSettings}
+            />
+          ) : null}
           <SettingsRow
             icon={<Eye size={18} color={colors.primary} />}
             title={t("settings.readReceipts")}
@@ -324,11 +298,54 @@ export default function SettingsScreen() {
           />
         </SettingsGroup>
 
-        <SettingsGroup title={t("settings.about")}>
+        <SettingsGroup title={t("settings.creditsGroup")}>
           <SettingsRow
-            icon={<Server size={18} color={colors.gray} />}
-            title={t("settings.server")}
-            hint={API_URL}
+            icon={<Coins size={18} color={colors.white} />}
+            title={t("settings.credits")}
+            hint={
+              credits === null
+                ? undefined
+                : credits.balance === null
+                  ? t("settings.creditsUnlimited")
+                  : t("settings.creditsLeft", { count: credits.balance })
+            }
+            onPress={() => router.push("/pricing")}
+          />
+          <SettingsRow
+            icon={<Coins size={18} color={colors.primary} />}
+            title={t('shareCredits.title')}
+            hint={t('shareCredits.settingsHint')}
+            onPress={() => router.push('/credits/share')}
+          />
+          <SettingsRow
+            icon={<KeyRound size={18} color={colors.primary} />}
+            title={t('pin.title')}
+            value={user?.transferPinSet ? t('pin.on') : t('pin.off')}
+            onPress={() => router.push('/settings/transfer-pin')}
+          />
+        </SettingsGroup>
+
+        <SettingsGroup title={t("settings.peopleGroup")}>
+          <SettingsRow
+            icon={<Users size={18} color={colors.white} />}
+            title={t("contacts.title")}
+            hint={t("contacts.settingsHint")}
+            onPress={() => router.push("/contacts")}
+          />
+          <SettingsRow
+            icon={<Ban size={18} color={colors.primary} />}
+            title={t('block.listTitle')}
+            value={blocked.length ? String(blocked.length) : undefined}
+            onPress={() => router.push('/settings/blocked')}
+          />
+        </SettingsGroup>
+
+        <SettingsGroup title={t("settings.safetyGroup")}>
+          <SettingsRow
+            icon={<ShieldAlert size={18} color={colors.primary} />}
+            title={t('warnings.title')}
+            value={unreadWarnings ? t('warnings.unread', { count: unreadWarnings }) : undefined}
+            onPress={() => router.push('/settings/warnings')}
           />
           <SettingsRow
             icon={<ShieldCheck size={18} color={colors.primary} />}
@@ -339,6 +356,26 @@ export default function SettingsScreen() {
             icon={<FileText size={18} color={colors.primary} />}
             title={t("settings.terms")}
             onPress={() => openPage("/terms", t("settings.terms"))}
+          />
+        </SettingsGroup>
+
+        {user?.isAdmin ? (
+          <SettingsGroup title={t('admin.title')}>
+            <SettingsRow icon={<Megaphone size={18} color={colors.primary} />} title={t('admin.open')} hint={t('admin.openHint')} onPress={() => router.push('/admin')} />
+          </SettingsGroup>
+        ) : null}
+
+        <SettingsGroup title={t("settings.helpGroup")}>
+          <SettingsRow
+            icon={<CircleHelp size={18} color={colors.white} />}
+            title={t("help.title")}
+            hint={t("help.settingsHint")}
+            onPress={() => router.push("/help")}
+          />
+          <SettingsRow
+            icon={<Server size={18} color={colors.gray} />}
+            title={t("settings.server")}
+            hint={API_URL}
           />
         </SettingsGroup>
 
@@ -366,6 +403,11 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  tapCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: radius.lg, backgroundColor: colors.pureWhite },
+  tapIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.switchOn, alignItems: 'center', justifyContent: 'center' },
+  tapText: { flex: 1, gap: 2 },
+  pressed: { opacity: 0.75 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   content: { paddingTop: 12, paddingBottom: 120, gap: 22 },
   profile: {
     flexDirection: "row",

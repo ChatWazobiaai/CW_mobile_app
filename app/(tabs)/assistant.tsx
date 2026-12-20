@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Camera, ChevronDown, Images, Languages, LoaderCircle, Paperclip, Pause, PencilLine, Plus, Trash2, Volume2 } from 'lucide-react-native';
+import { Camera, ChevronDown, Flower2, Glasses, Images, Languages, LoaderCircle, Paperclip, Pause, PencilLine, Plus, Trash2, Volume2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,8 +25,9 @@ import { useLanguageName } from '@/hooks/useLanguageName';
 import { usePickMedia, type PickedMedia } from '@/hooks/usePickMedia';
 import { useDialog } from '@/providers/DialogProvider';
 import { useToast } from '@/providers/ToastProvider';
+import { setSabiPersona, useSabiPersona } from '@/hooks/useSabiPersona';
 import { api, toApiError, type SabiPersona } from '@/services/api';
-import { seekPlayback, togglePlayback, usePlayback } from '@/services/audioPlayback';
+import { playFrom, seekPlayback, togglePlayback, usePlayback } from '@/services/audioPlayback';
 import { formatDuration } from '@/utils/time';
 import { uploadFile } from '@/services/uploads';
 import { colors, radius } from '@/theme';
@@ -38,7 +39,6 @@ const uncleAvatar = require('../../assets/images/uncle-sabi.png');
 
 const MAX_ATTACHMENTS = 4;
 const REPLY_LANGUAGE_KEY = 'auntySabi.replyLanguage';
-const PERSONA_KEY = 'auntySabi.persona';
 
 /** Plays a reply in the chosen Sabi's voice, with a bar you can tap or drag to move through it. */
 function ListenButton({ id, persona, label }: { id: string; persona: SabiPersona; label: string }) {
@@ -46,7 +46,11 @@ function ListenButton({ id, persona, label }: { id: string; persona: SabiPersona
   const key = `sabi:${persona}:${id}`;
   const playback = usePlayback(key);
   const [preparing, setPreparing] = useState(false);
-  const [url, setUrl] = useState<string | null>(null);
+  // One recording per voice: switching Sabi must never replay the other one's voice.
+  const [urls, setUrls] = useState<Partial<Record<SabiPersona, string>>>({});
+  const url = urls[persona] ?? null;
+  /** What was playing, and where, so a switch of Sabi carries on in the new voice at once. */
+  const handoff = useRef<{ persona: SabiPersona; fraction: number } | null>(null);
   const [width, setWidth] = useState(0);
   /** While dragging, the bar follows the finger instead of the player. */
   const [dragging, setDragging] = useState<number | null>(null);
@@ -63,13 +67,56 @@ function ListenButton({ id, persona, label }: { id: string; persona: SabiPersona
     setPreparing(true);
     try {
       const fresh = await api.sabiSpeech(persona, id);
-      setUrl(fresh);
+      setUrls((current) => ({ ...current, [persona]: fresh }));
       await togglePlayback(key, fresh);
     } catch (error) {
       toast.showError(toApiError(error).code);
     }
     setPreparing(false);
   };
+
+  const personaNow = useRef(persona);
+  useEffect(() => {
+    personaNow.current = persona;
+  }, [persona]);
+  // Sabi switched while this reply was playing: carry on straight away in the new voice.
+  useEffect(() => {
+    const previous = handoff.current;
+    if (!previous || previous.persona === persona) return;
+    handoff.current = null;
+    const nextKey = `sabi:${persona}:${id}`;
+    const wanted = persona;
+    const cached = urls[wanted];
+    const load = cached ? Promise.resolve(cached) : api.sabiSpeech(wanted, id);
+    load
+      .then((ready) => {
+        setUrls((current) => ({ ...current, [wanted]: ready }));
+        // Switched again while it loaded: the newer switch takes over.
+        if (personaNow.current !== wanted) return undefined;
+        return playFrom(nextKey, ready, previous.fraction);
+      })
+      .catch((error: unknown) => toast.showError(toApiError(error).code));
+  }, [id, persona, toast, urls]);
+
+  // Remember what plays; while it does, get the other Sabi's voice ready so a switch is instant.
+  const other: SabiPersona = persona === 'uncle' ? 'aunty' : 'uncle';
+  useEffect(() => {
+    if (playing) handoff.current = { persona, fraction };
+    else if (handoff.current?.persona === persona) handoff.current = null;
+  }, [fraction, persona, playing]);
+  useEffect(() => {
+    if (!playing || urls[other]) return;
+    let cancelled = false;
+    api
+      .sabiSpeech(other, id)
+      .then((ready) => {
+        if (!cancelled) setUrls((current) => ({ ...current, [other]: ready }));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [id, other, playing, urls]);
 
   const at = (x: number) => (width > 0 ? Math.min(1, Math.max(0, x / width)) : 0);
   const finish = (x: number) => {
@@ -162,7 +209,7 @@ export default function AssistantScreen() {
   const [draft, setDraft] = useState('');
   const [picked, setPicked] = useState<PickedMedia[]>([]);
   const [replyLanguage, setReplyLanguage] = useState<string | null>(null);
-  const [persona, setPersona] = useState<SabiPersona>('aunty');
+  const persona = useSabiPersona();
   const [choosingLanguage, setChoosingLanguage] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const list = useRef<FlatList<AssistantMessage>>(null);
@@ -172,7 +219,6 @@ export default function AssistantScreen() {
 
   useEffect(() => {
     void AsyncStorage.getItem(REPLY_LANGUAGE_KEY).then((stored) => setReplyLanguage(stored || null));
-    void AsyncStorage.getItem(PERSONA_KEY).then((stored) => setPersona(stored === 'uncle' ? 'uncle' : 'aunty'));
   }, []);
 
   const chooseReplyLanguage = (code: string | null) => {
@@ -181,10 +227,7 @@ export default function AssistantScreen() {
     void (code ? AsyncStorage.setItem(REPLY_LANGUAGE_KEY, code) : AsyncStorage.removeItem(REPLY_LANGUAGE_KEY));
   };
 
-  const choosePersona = (next: SabiPersona) => {
-    setPersona(next);
-    void AsyncStorage.setItem(PERSONA_KEY, next);
-  };
+  const choosePersona = (next: SabiPersona) => setSabiPersona(next);
 
   const openPersonaMenu = () => {
     dialog.show({
@@ -391,7 +434,10 @@ export default function AssistantScreen() {
     });
   };
 
-  const suggestions = [t('assistant.suggestion1'), t('assistant.suggestion2'), t('assistant.suggestion3')];
+  const suggestions =
+    persona === 'uncle'
+      ? [t('assistant.uncleSuggestion1'), t('assistant.uncleSuggestion2'), t('assistant.uncleSuggestion3')]
+      : [t('assistant.suggestion1'), t('assistant.suggestion2'), t('assistant.suggestion3')];
 
   return (
     <Screen edges={['top']}>
@@ -402,11 +448,19 @@ export default function AssistantScreen() {
           onPress={openPersonaMenu}
           style={({ pressed }) => [styles.identity, pressed ? styles.pressed : null]}
         >
-          <Image source={persona === 'uncle' ? uncleAvatar : avatar} style={styles.avatar} />
           <View>
-            <BoldText fontSize={18}>{persona === 'uncle' ? t('assistant.uncleTitle') : t('assistant.title')}</BoldText>
-            <RegularText fontSize={12} color={colors.gray}>
-              {thinking ? t(persona === 'uncle' ? 'assistant.uncleThinking' : 'assistant.thinking') : t('assistant.subtitle')}
+            <Image source={persona === 'uncle' ? uncleAvatar : avatar} style={styles.avatar} />
+            {/* Each Sabi wears their own mark: Aunty's flower, Uncle's reading glasses. */}
+            <View style={[styles.personaMark, persona === 'uncle' ? styles.personaMarkUncle : null]}>
+              {persona === 'uncle' ? <Glasses size={11} color={colors.pureWhite} /> : <Flower2 size={11} color={colors.black} />}
+            </View>
+          </View>
+          <View style={styles.identityText}>
+            <BoldText fontSize={18} numberOfLines={1}>
+              {persona === 'uncle' ? t('assistant.uncleTitle') : t('assistant.title')}
+            </BoldText>
+            <RegularText fontSize={12} color={colors.gray} numberOfLines={1}>
+              {thinking ? t(persona === 'uncle' ? 'assistant.uncleThinking' : 'assistant.thinking') : t(persona === 'uncle' ? 'assistant.uncleTagline' : 'assistant.auntyTagline')}
             </RegularText>
           </View>
           <ChevronDown size={16} color={colors.gray} />
@@ -603,7 +657,10 @@ export default function AssistantScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 10 },
+  identityText: { flexShrink: 1, minWidth: 0 },
+  personaMark: { position: 'absolute', right: -3, bottom: -3, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.black },
+  personaMarkUncle: { backgroundColor: colors.black, borderColor: colors.pureWhite },
   identity: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -612,7 +669,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingVertical: 6,
     paddingLeft: 6,
-    paddingRight: 18,
+    paddingRight: 14,
+    flexShrink: 1,
+    minWidth: 0,
   },
   avatar: { width: 40, height: 40, borderRadius: 20 },
   shimmer: { flex: 1 },
@@ -637,7 +696,7 @@ const styles = StyleSheet.create({
   emptyAvatar: { width: 84, height: 84, borderRadius: 42, marginBottom: 6 },
   suggestions: { alignSelf: 'stretch', gap: 8, marginTop: 14 },
   suggestion: { backgroundColor: colors.primaryFaded, borderRadius: radius.lg, padding: 14 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
   topicsBar: { flexGrow: 0, marginHorizontal: -16 },
   topics: { gap: 8, paddingHorizontal: 16, paddingBottom: 6, alignItems: 'center' },
   topic: {

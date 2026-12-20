@@ -1,4 +1,6 @@
-import { Image, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { colors } from '@/theme';
 
@@ -10,6 +12,8 @@ interface AvatarProps {
   name?: string;
   size?: number;
   online?: boolean;
+  /** Whose photo this is: given, tapping the photo opens their profile. */
+  userId?: string | null;
 }
 
 const fallback = require('../../../assets/images/calls/user.png');
@@ -21,7 +25,24 @@ function initialsOf(name: string): string {
   return (first + second).toUpperCase();
 }
 
-export function Avatar({ uri, name = '', size = 48, online }: AvatarProps) {
+export function Avatar({ userId, ...props }: AvatarProps) {
+  const router = useRouter();
+  const { t } = useTranslation();
+  if (!userId) return <AvatarImage {...props} />;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('common.viewProfile', { name: props.name ?? '' })}
+      hitSlop={4}
+      onPress={() => router.push({ pathname: '/user/[id]', params: { id: userId } })}
+      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+    >
+      <AvatarImage {...props} />
+    </Pressable>
+  );
+}
+
+function AvatarImage({ uri, name = '', size = 48, online }: Omit<AvatarProps, 'userId'>) {
   const initials = initialsOf(name);
   const isPhone = /^[+\d\s()-]+$/.test(name.trim());
   return (

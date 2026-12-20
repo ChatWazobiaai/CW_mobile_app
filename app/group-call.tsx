@@ -1,8 +1,11 @@
+import { CallMenu } from '@/components/call/CallMenu';
+import { CallReactionLayer } from '@/components/call/CallReactions';
+import { screenShareSupported } from '@/services/screenShare';
 import { BlurView } from 'expo-blur';
 import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from '@/hooks/useRouter';
-import { Mic, MicOff, Phone, PhoneOff, SwitchCamera, UserPlus, Users, Video, VideoOff, Volume2, VolumeX } from 'lucide-react-native';
+import { Mic, MicOff, Phone, PhoneOff, SwitchCamera, UserPlus, Users, Video, VideoOff, Volume2, VolumeX, ScreenShare, ScreenShareOff } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -94,8 +97,11 @@ export default function GroupCallScreen() {
   const router = useRouter();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const me = useAppSelector((state) => state.user.user);
-  const { groupCall, join, decline, leave, toggleMute, toggleCamera, switchCamera, toggleSpeaker } = useGroupCall();
+  const { groupCall, join, decline, leave, toggleMute, toggleCamera, switchCamera, toggleSpeaker, toggleScreenShare } = useGroupCall();
   const [now, setNow] = useState(Date.now());
+  /** Someone picked from the tray, shown in the grid in place of the last tile. */
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [trayOpen, setTrayOpen] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -126,7 +132,7 @@ export default function GroupCallScreen() {
       name: t('common.you'),
       photo: me?.profilePictureUrl ?? null,
       streamURL: groupCall.localStreamURL,
-      showVideo: video && !groupCall.cameraOff,
+      showVideo: Boolean(groupCall.sharingScreen) || (video && !groupCall.cameraOff),
       muted: groupCall.muted,
       status: null,
       mirror: groupCall.frontCamera,
@@ -136,18 +142,25 @@ export default function GroupCallScreen() {
       name: member.peer.name,
       photo: member.peer.profilePictureUrl,
       streamURL: member.streamURL,
-      showVideo: video && member.hasVideo && !member.cameraOff,
+      showVideo: member.hasVideo && (!video || !member.cameraOff),
       muted: member.muted,
       status: linkStatus(member),
       mirror: false,
     })),
   ];
-  const columns = tiles.length <= 2 ? 1 : 2;
+  // Up to six people share the screen; everyone else waits in a tray, and tapping one brings
+  // them into the grid (in place of the last tile).
+  const GRID = 6;
+  const pinnedTile = pinned ? tiles.find((tile) => tile.key === pinned) : undefined;
+  const ordered = pinnedTile && tiles.indexOf(pinnedTile) >= GRID ? [...tiles.slice(0, GRID - 1), pinnedTile, ...tiles.slice(GRID - 1).filter((tile) => tile !== pinnedTile)] : tiles;
+  const gridTiles = ordered.slice(0, GRID);
+  const trayTiles = ordered.slice(GRID);
+  const columns = gridTiles.length <= 2 ? 1 : 2;
   const gap = 8;
   const tileWidth = Math.floor((screenWidth - 24 - gap * (columns - 1)) / columns);
-  const rows = Math.ceil(tiles.length / columns);
-  const available = screenHeight - 300;
-  const tileHeight = Math.max(150, Math.min(Math.floor((available - gap * (rows - 1)) / rows), Math.round(tileWidth * 1.3)));
+  const rows = Math.ceil(gridTiles.length / columns);
+  const available = screenHeight - (trayTiles.length > 0 ? 380 : 300);
+  const tileHeight = Math.max(110, Math.min(Math.floor((available - gap * (rows - 1)) / rows), Math.round(tileWidth * 1.3)));
   const ringing = session.ringingIds.length;
   const elapsed = groupCall.joinedAt ? formatDuration(Math.max(0, Math.round((now - groupCall.joinedAt) / 1000))) : null;
 
@@ -175,13 +188,24 @@ export default function GroupCallScreen() {
                         .join(' · ')}
             </RegularText>
           </View>
+          {phase === 'active' ? (
+            <CallMenu
+              callId={session.callId}
+              group
+              items={
+                screenShareSupported
+                  ? [{ key: 'share', label: t(groupCall.sharingScreen ? 'calls.stopSharing' : 'calls.shareScreen'), Icon: groupCall.sharingScreen ? ScreenShareOff : ScreenShare, on: Boolean(groupCall.sharingScreen), onPress: toggleScreenShare }]
+                  : []
+              }
+            />
+          ) : null}
         </View>
 
         {phase === 'incoming' ? (
           <View style={styles.incomingBody}>
             <View style={styles.faces}>
               {session.participants.slice(0, 4).map((peer) => (
-                <Avatar key={peer._id} uri={peer.profilePictureUrl} name={peer.name} size={72} />
+                <Avatar key={peer._id} userId={peer._id} uri={peer.profilePictureUrl} name={peer.name} size={72} />
               ))}
             </View>
             <RegularText fontSize={15} color={colors.gray} center>
@@ -189,13 +213,43 @@ export default function GroupCallScreen() {
             </RegularText>
           </View>
         ) : (
-          <ScrollView contentContainerStyle={[styles.grid, { gap }]} showsVerticalScrollIndicator={false}>
-            {tiles.map(({ key, ...tile }) => (
-              <Tile key={key} {...tile} width={tileWidth} height={tileHeight} />
-            ))}
-          </ScrollView>
+          <View style={styles.flex}>
+            <View style={[styles.grid, { gap }]}>
+              {gridTiles.map(({ key, ...tile }) => (
+                <Tile key={key} {...tile} width={tileWidth} height={tileHeight} />
+              ))}
+            </View>
+            {trayTiles.length > 0 ? (
+              <View style={styles.trayArea}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: trayOpen }}
+                  onPress={() => setTrayOpen((open) => !open)}
+                  style={styles.trayToggle}
+                >
+                  <Users size={15} color={colors.white} />
+                  <MediumText fontSize={13}>{t('groupCalls.others', { count: trayTiles.length })}</MediumText>
+                </Pressable>
+                {trayOpen ? (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tray}>
+                    {trayTiles.map(({ key, ...tile }) => (
+                      <Pressable
+                        key={key}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('groupCalls.watch', { name: tile.name })}
+                        onPress={() => setPinned(key)}
+                      >
+                        <Tile {...tile} width={92} height={120} />
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
         )}
 
+        {phase === 'active' ? <CallReactionLayer callId={session.callId} group /> : null}
         {phase === 'incoming' ? (
           <View style={styles.incoming}>
             <View style={styles.choice}>
@@ -245,6 +299,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   headerIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, paddingBottom: 12 },
+  trayArea: { paddingHorizontal: 12, gap: 8 },
+  trayToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', height: 34, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.card },
+  tray: { gap: 8 },
   tile: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.cardStrong },
   tileCenter: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tileLabel: {

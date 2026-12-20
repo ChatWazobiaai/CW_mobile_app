@@ -22,7 +22,11 @@ import {
   usePressScale,
   useReduceMotion,
 } from "@/components/home/motion";
-import { Avatar, BoldText, Glass, RegularText, Screen } from "@/components/ui";
+import { BookOpen } from "lucide-react-native";
+
+import { Avatar, BoldText, Glass, MediumText, RegularText, Screen } from "@/components/ui";
+import { useGuideSeen } from "@/hooks/useGuideSeen";
+import { BackgroundTasks } from "@/components/home/BackgroundTasks";
 import { useAppSelector } from "@/store/hooks";
 import { useHomeCounts } from "@/hooks/useHomeCounts";
 import { colors, radius } from "@/theme";
@@ -277,6 +281,7 @@ function GamesBanner({
 export default function HomeScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const guideSeen = useGuideSeen();
   const { width } = useWindowDimensions();
   const user = useAppSelector((state) => state.user.user);
   // Badges on the wheel: unread messages, missed calls not yet seen, finished creations.
@@ -308,7 +313,7 @@ export default function HomeScreen() {
   return (
     <Screen background={background} edges={["top"]}>
       <View style={styles.content}>
-        <Animated.View style={rise(welcomeIn!, -18)}>
+        <Animated.View style={[styles.welcomeRow, rise(welcomeIn!, -18)]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("settings.profile")}
@@ -340,7 +345,25 @@ export default function HomeScreen() {
               </Glass>
             </Animated.View>
           </Pressable>
+          {/* Pinned guide: a status ring that stays bright until the tour has been watched. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("help.guide")}
+            accessibilityHint={t("help.guideHint")}
+            onPress={() => router.push("/guide")}
+            style={({ pressed }) => [styles.welcomeHit, { opacity: pressed ? 0.7 : 1 }]}
+          >
+            <Glass tone="dark" style={styles.guide}>
+              <View style={[styles.guideRing, { borderColor: guideSeen === false ? colors.pureWhite : "#FFFFFF4D" }]}>
+                <BookOpen size={15} color={colors.white} />
+              </View>
+              <MediumText fontSize={13} color={colors.white}>
+                {t("help.guide")}
+              </MediumText>
+            </Glass>
+          </Pressable>
         </Animated.View>
+        <BackgroundTasks />
 
         <Animated.View
           style={[
@@ -383,6 +406,9 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   content: { flex: 1, alignItems: "center", paddingBottom: 96 },
   welcomeHit: { marginTop: 10 },
+  welcomeRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  guide: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: radius.md, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 },
+  guideRing: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   welcome: {
     flexDirection: "row",
     alignItems: "center",

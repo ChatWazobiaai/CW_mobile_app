@@ -36,6 +36,8 @@ export interface LiveGroupCall {
   cameraOff: boolean;
   speakerOn: boolean;
   frontCamera: boolean;
+  /** I am sharing my screen with the call. */
+  sharingScreen?: boolean;
   joinedAt: number | null;
 }
 
@@ -53,6 +55,8 @@ interface GroupCallApi {
   toggleCamera: () => void;
   switchCamera: () => void;
   toggleSpeaker: () => void;
+  /** Starts or stops sharing my screen (Android). */
+  toggleScreenShare: () => void;
 }
 
 const GroupCallContext = createContext<GroupCallApi | null>(null);
@@ -373,6 +377,22 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
     void created.switchCamera().then((front) => update((current) => (current ? { ...current, frontCamera: front } : current)));
   }, [update]);
 
+  const toggleScreenShare = useCallback(() => {
+    const created = engine.current;
+    if (!created || ref.current?.phase !== 'active') return;
+    const mark = (on: boolean) => update((current) => (current ? { ...current, sharingScreen: on } : current));
+    if (created.isSharingScreen()) {
+      void created.stopScreenShare().then(() => mark(false));
+      return;
+    }
+    void created
+      .startScreenShare(() => mark(false))
+      .then(() => {
+        if (created.isSharingScreen()) mark(true);
+      })
+      .catch(() => toast.show(t('calls.screenShareFailed'), 'error'));
+  }, [t, toast, update]);
+
   const toggleSpeaker = useCallback(() => {
     const current = ref.current;
     if (!current) return;
@@ -480,8 +500,8 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
   }, [update, userId]);
 
   const value = useMemo(
-    () => ({ groupCall, running, start, join, addPeople, decline, leave, toggleMute, toggleCamera, switchCamera, toggleSpeaker }),
-    [addPeople, decline, groupCall, join, leave, running, start, switchCamera, toggleCamera, toggleMute, toggleSpeaker],
+    () => ({ groupCall, running, start, join, addPeople, decline, leave, toggleMute, toggleCamera, switchCamera, toggleSpeaker, toggleScreenShare }),
+    [addPeople, decline, groupCall, join, leave, running, start, switchCamera, toggleCamera, toggleMute, toggleSpeaker, toggleScreenShare],
   );
   return <GroupCallContext.Provider value={value}>{children}</GroupCallContext.Provider>;
 }

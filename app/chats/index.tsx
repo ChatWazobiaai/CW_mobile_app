@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
-import { Ban, Bell, BellOff, EyeOff, Flag, LockKeyhole, MessageSquarePlus, MessagesSquare, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, PinOff, Star, StarOff, Trash2, Video } from 'lucide-react-native';
+import { Ban, Bell, BellOff, EyeOff, Flag, LockKeyhole, MessagesSquare, SquarePen, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, PinOff, Star, StarOff, Trash2, Video } from 'lucide-react-native';
 import { SwipeRow, type SwipeAction } from '@/components/chat/SwipeRow';
 import { callLogTitle, formatCallDuration } from '@/components/chat/CallLogRow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -276,7 +276,7 @@ export default function ChatsScreen() {
         onPress={() => (openRow ? setOpenRow(null) : open(item))}
         style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
       >
-        <Avatar uri={item.peer.profilePictureUrl} name={item.peer.name} size={54} online={item.peer.online} />
+        <Avatar userId={item.peer._id} uri={item.peer.profilePictureUrl} name={item.peer.name} size={54} online={item.peer.online} />
         <View style={styles.text}>
           <View style={styles.line}>
             <BoldText fontSize={16} numberOfLines={1} style={styles.name} color={item.peer.deleted ? colors.gray : colors.white}>
@@ -336,7 +336,7 @@ export default function ChatsScreen() {
         title={t('chats.title')}
         right={
           <IconButton label={t('chats.newChat')} onPress={() => router.push('/chats/new')} backgroundColor={colors.primary}>
-            <MessageSquarePlus size={20} color={colors.black} />
+            <SquarePen size={20} color={colors.black} />
           </IconButton>
         }
       />

@@ -1,29 +1,36 @@
 import type { Tabs } from 'expo-router';
 import { House, Settings } from 'lucide-react-native';
-import type { ComponentProps } from 'react';
+import { useRef, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass, SemiBoldText } from '@/components/ui';
 import { useHomeCounts } from '@/hooks/useHomeCounts';
+import { toggleSabiPersona, useSabiPersona } from '@/hooks/useSabiPersona';
 import { colors, radius } from '@/theme';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 const auntySabi = require('../../../assets/images/ai.png');
+const uncleSabi = require('../../../assets/images/uncle-sabi.png');
 
-/** Floating pill navigation: Home, Settings and the Aunty Sabi assistant. */
+/** Two taps on the Sabi tab within this long switch between Aunty and Uncle Sabi. */
+const DOUBLE_TAP_MS = 300;
+
+/** Floating pill navigation: Home, Settings and the Sabi assistant (double-tap it to switch Aunty and Uncle). */
 export function PillTabBar({ state, navigateToTab }: TabBarProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   // Everything waiting on the home wheel, so it shows from the other tabs too.
   const { total } = useHomeCounts();
+  const persona = useSabiPersona();
+  const lastSabiTap = useRef(0);
 
   const labels: Record<string, string> = {
     index: t('tabs.home'),
     settings: t('tabs.settings'),
-    assistant: t('tabs.assistant'),
+    assistant: persona === 'uncle' ? t('assistant.uncleTitle') : t('tabs.assistant'),
   };
 
   return (
@@ -33,6 +40,16 @@ export function PillTabBar({ state, navigateToTab }: TabBarProps) {
           const focused = state.index === index;
           const tint = focused ? colors.black : colors.white;
           const onPress = () => {
+            if (route.name === 'assistant') {
+              // A quick second tap switches Sabi: Aunty to Uncle, Uncle to Aunty.
+              const now = Date.now();
+              if (now - lastSabiTap.current < DOUBLE_TAP_MS) {
+                lastSabiTap.current = 0;
+                toggleSabiPersona();
+                return;
+              }
+              lastSabiTap.current = now;
+            }
             if (!focused) navigateToTab(route.key);
           };
           return (
@@ -45,7 +62,7 @@ export function PillTabBar({ state, navigateToTab }: TabBarProps) {
               style={[styles.item, focused ? styles.itemActive : null]}
             >
               {route.name === 'assistant' ? (
-                <Image source={auntySabi} style={styles.avatar} />
+                <Image source={persona === 'uncle' ? uncleSabi : auntySabi} style={styles.avatar} />
               ) : route.name === 'settings' ? (
                 <Settings size={20} color={tint} />
               ) : (

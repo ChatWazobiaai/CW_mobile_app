@@ -209,7 +209,7 @@ export default function GroupInfoScreen() {
             </MediumText>
             {group.requests.map((request) => (
               <View key={request.user._id} style={styles.row}>
-                <Avatar uri={request.user.profilePictureUrl} name={request.user.name} size={42} />
+                <Avatar userId={request.user._id} uri={request.user.profilePictureUrl} name={request.user.name} size={42} />
                 <View style={styles.flex}>
                   <MediumText fontSize={16} numberOfLines={1}>
                     {request.user.name}
@@ -264,7 +264,7 @@ export default function GroupInfoScreen() {
                 onPress={() => (me ? undefined : setActing(member))}
                 style={({ pressed }) => [styles.row, { opacity: pressed && !me ? 0.7 : 1 }]}
               >
-                <Avatar uri={member.user.profilePictureUrl} name={member.user.name} size={42} online={member.user.online} />
+                <Avatar userId={member.user._id} uri={member.user.profilePictureUrl} name={member.user.name} size={42} online={member.user.online} />
                 <View style={styles.flex}>
                   <MediumText fontSize={16} numberOfLines={1}>
                     {me ? t('scoreboard.you', { name: member.user.name }) : member.user.name}

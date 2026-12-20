@@ -2,6 +2,7 @@ import type { MediaStream, MediaStreamTrack, RTCPeerConnection } from 'react-nat
 
 import type { CallSignal, CallType, IceServer } from '@/types/shared';
 
+import { captureScreen, reoffer, sendPicture } from './screenShare';
 import { callAudio, getWebRTC } from './webrtc';
 
 export type ConnectionQuality = 'good' | 'fair' | 'poor';
@@ -45,7 +46,7 @@ export class CallEngine {
   private giveUpTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
-    private readonly type: CallType,
+    private type: CallType,
     private readonly events: CallEngineEvents,
   ) {}
 
@@ -110,6 +111,82 @@ export class CallEngine {
     });
 
     callAudio.start(this.type);
+  }
+
+  /** True once this side is sending a camera picture. */
+  hasVideo(): boolean {
+    return (this.local?.getVideoTracks().length ?? 0) > 0;
+  }
+
+  /**
+   * Turns a voice call into a video call from this side: opens the camera, adds it to the live
+   * connection and renegotiates, so the other side starts receiving the picture.
+   */
+  async addVideo(): Promise<void> {
+    const webrtc = getWebRTC();
+    const pc = this.pc;
+    const local = this.local;
+    if (!webrtc || !pc || !local || this.closed || this.hasVideo()) return;
+    const camera = await webrtc.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: this.frontCamera ? 'user' : 'environment', width: 640, height: 480, frameRate: 24 },
+    });
+    const track = camera.getVideoTracks()[0];
+    if (!track || this.closed) {
+      camera.getTracks().forEach((each) => each.stop());
+      return;
+    }
+    local.addTrack(track);
+    pc.addTrack(track, local);
+    this.type = 'video';
+    this.events.onLocalStream(local.toURL());
+    // A fresh offer carries the new picture; who leads reconnection stays as it was.
+    const offer = (await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true })) as { sdp: string; type: string };
+    await pc.setLocalDescription(offer);
+    this.events.onSignal({ kind: 'offer', sdp: offer.sdp });
+  }
+
+  private screen: MediaStream | null = null;
+
+  /** True while this side is sharing its screen instead of the camera. */
+  isSharingScreen(): boolean {
+    return this.screen !== null;
+  }
+
+  /**
+   * Shares the screen: on a video call the camera picture is swapped for it; on a voice call it is
+   * added as a picture (the other side then sees it as video). `onEnded` runs if the phone stops it.
+   */
+  async startScreenShare(onEnded: () => void): Promise<void> {
+    const pc = this.pc;
+    const local = this.local;
+    if (!pc || !local || this.closed || this.screen) return;
+    const screen = await captureScreen();
+    const track = screen.getVideoTracks()[0];
+    if (!track || this.closed) {
+      screen.getTracks().forEach((each) => each.stop());
+      return;
+    }
+    this.screen = screen;
+    track.addEventListener('ended', () => {
+      void this.stopScreenShare().then(onEnded);
+    });
+    const swapped = await sendPicture(pc, local, track);
+    if (!swapped) this.events.onSignal({ kind: 'offer', sdp: await reoffer(pc) });
+    this.events.onLocalStream(screen.toURL());
+  }
+
+  /** Back to the camera (or to no picture on a voice call). */
+  async stopScreenShare(): Promise<void> {
+    const screen = this.screen;
+    const pc = this.pc;
+    if (!screen) return;
+    this.screen = null;
+    const camera = this.local?.getVideoTracks()[0] ?? null;
+    if (pc && this.local) await sendPicture(pc, this.local, camera).catch(() => undefined);
+    screen.getTracks().forEach((each) => each.stop());
+    screen.release();
+    this.events.onLocalStream(camera && this.local ? this.local.toURL() : null);
   }
 
   /** Caller side: creates and sends the offer once the callee has accepted. */
@@ -284,6 +361,8 @@ export class CallEngine {
 
   /** Releases the camera, microphone and connection. */
   close(): void {
+    this.screen?.getTracks().forEach((each) => each.stop());
+    this.screen = null;
     if (this.closed) return;
     this.closed = true;
     if (this.statsTimer) clearInterval(this.statsTimer);

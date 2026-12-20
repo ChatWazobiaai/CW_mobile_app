@@ -206,3 +206,8 @@ export function checkPronunciation(
     60_000,
   );
 }
+
+/** Every upload still going, with its progress (0 to 1). */
+export function activeUploads(): { key: string; progress: number }[] {
+  return [...progressByKey.entries()].map(([key, progress]) => ({ key, progress }));
+}

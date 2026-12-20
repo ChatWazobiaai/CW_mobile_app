@@ -1,69 +1,65 @@
-import { Check } from 'lucide-react-native';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
-import { MediumText, RegularText, Screen, ScreenHeader } from '@/components/ui';
-import { APP_LANGUAGES, NATIVE_LANGUAGE_NAMES, currentLanguage, setAppLanguage } from '@/i18n';
+import { LanguagePicker } from '@/components/LanguagePicker';
+import { RegularText, Screen, ScreenHeader } from '@/components/ui';
+import { currentLanguage, isAppLanguage, loadExtraLanguage, setAppLanguage } from '@/i18n';
 import { useToast } from '@/providers/ToastProvider';
+import { api } from '@/services/api';
 import { useAppDispatch } from '@/store/hooks';
 import { updateProfile } from '@/store/slices/userSlice';
-import { colors, radius } from '@/theme';
-import type { AppLanguage } from '@/types/shared';
+import { colors } from '@/theme';
 
+/**
+ * The app's own language: any language it can translate into. Eight are built in; the others are
+ * translated by AI on the server the first time anyone picks them, then kept on the phone.
+ */
 export default function AppLanguageScreen() {
   const { t } = useTranslation();
   const toast = useToast();
   const dispatch = useAppDispatch();
-  const active = currentLanguage();
+  const [current, setCurrent] = useState(currentLanguage);
+  const [saving, setSaving] = useState<string | null>(null);
 
-  const choose = async (language: AppLanguage) => {
-    if (language === active) return;
-    // Switch the interface at once, then store the choice on the account.
-    await setAppLanguage(language);
-    const result = await dispatch(updateProfile({ language }));
-    if (updateProfile.rejected.match(result)) toast.showError(result.payload);
+  const choose = async (code: string) => {
+    if (code === current || saving) return;
+    setSaving(code);
+    if (isAppLanguage(code)) {
+      // Switch the interface at once, then store the choice on the account.
+      await setAppLanguage(code);
+      const result = await dispatch(updateProfile({ language: code }));
+      if (updateProfile.rejected.match(result)) toast.showError(result.payload);
+    } else {
+      let told = false;
+      const ready = await loadExtraLanguage(code, (language) => api.appLanguage(language), () => {
+        if (told) return;
+        told = true;
+        toast.show(t('settings.preparingLanguage'));
+      });
+      if (!ready) {
+        setSaving(null);
+        toast.show(t('settings.languageNotReady'), 'error');
+        return;
+      }
+      await setAppLanguage(code);
+    }
+    setSaving(null);
+    setCurrent(code);
+    toast.show(t('settings.saved'), 'success');
   };
 
   return (
     <Screen>
       <ScreenHeader title={t('settings.appLanguage')} />
-      <View style={styles.list}>
-        {APP_LANGUAGES.map((language) => {
-          const selected = language === active;
-          return (
-            <Pressable
-              key={language}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              onPress={() => void choose(language)}
-              style={[styles.row, selected ? styles.rowSelected : null]}
-            >
-              <View style={styles.text}>
-                <MediumText fontSize={17}>{NATIVE_LANGUAGE_NAMES[language]}</MediumText>
-                <RegularText fontSize={13} color={colors.gray}>
-                  {t(`languages.${language}`)}
-                </RegularText>
-              </View>
-              {selected ? <Check size={20} color={colors.primary} /> : null}
-            </Pressable>
-          );
-        })}
-      </View>
+      <RegularText fontSize={14} color={colors.gray} style={styles.hint}>
+        {t('settings.appLanguageHint')}
+      </RegularText>
+      <LanguagePicker selected={current} saving={saving} onChoose={(code) => void choose(code)} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 10, marginTop: 8 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    borderRadius: radius.lg,
-    backgroundColor: colors.card,
-    borderWidth: 1.5,
-    borderColor: colors.transparent,
-  },
-  rowSelected: { borderColor: colors.primary },
-  text: { flex: 1, gap: 2 },
+  hint: { marginBottom: 12 },
 });

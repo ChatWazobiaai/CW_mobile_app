@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { setSessionLostHandler } from '@/services/api';
 import { dismissConversationNotifications, setVisibleConversation } from '@/services/notifications';
 import { connectSocket, disconnectSocket, getSocket } from '@/services/socket';
+import { soundForIncoming } from '@/services/sounds';
 import { saveUser } from '@/services/tokenStorage';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { contactPresence, contactsUpdated, resetContacts } from '@/store/slices/contactsSlice';
@@ -91,6 +92,7 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     socket.on('disconnect', onDisconnect);
 
     socket.on('newMessage', (message) => {
+      if (AppState.currentState === 'active') soundForIncoming(message, userId);
       dispatch(messageReceived(message));
       dispatch(conversationMessageChanged(message));
       if (message.senderId !== userId && message.status !== 'read') {

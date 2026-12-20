@@ -172,7 +172,7 @@ export default function HiddenChatsScreen() {
                 onPress={() => (openRow ? setOpenRow(null) : router.push({ pathname: '/chat/[id]', params: { id: item.messagesArrayID } }))}
                 style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}
               >
-                <Avatar uri={item.peer.profilePictureUrl} name={item.peer.name} size={50} />
+                <Avatar userId={item.peer._id} uri={item.peer.profilePictureUrl} name={item.peer.name} size={50} />
                 <View style={styles.text}>
                   <BoldText fontSize={16} numberOfLines={1}>
                     {item.peer.name}

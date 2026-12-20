@@ -63,9 +63,24 @@ export async function togglePlayback(key: string, url: string): Promise<void> {
       publish({ key, playing: false, positionMs: durationMs, durationMs });
       return;
     }
+    if (pendingSeek !== null && durationMs > 0) {
+      const fraction = pendingSeek;
+      pendingSeek = null;
+      void created.seekTo((durationMs / 1000) * fraction);
+    }
     publish({ key, playing: status.playing, positionMs: Math.round((status.currentTime || 0) * 1000), durationMs });
   });
   created.play();
+}
+
+let pendingSeek: number | null = null;
+
+/** Starts `url` (stopping whatever plays) and jumps to `fraction` of it as soon as its length is known. */
+export async function playFrom(key: string, url: string, fraction: number): Promise<void> {
+  release();
+  if (state.key !== null) publish(idle);
+  pendingSeek = fraction > 0.02 && fraction < 0.98 ? fraction : null;
+  await togglePlayback(key, url);
 }
 
 export async function seekPlayback(key: string, fraction: number): Promise<void> {

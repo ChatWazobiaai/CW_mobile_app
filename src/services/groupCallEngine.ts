@@ -2,6 +2,7 @@ import type { MediaStream, RTCPeerConnection } from 'react-native-webrtc';
 
 import type { CallSignal, CallType, IceServer } from '@/types/shared';
 
+import { captureScreen, reoffer, sendPicture } from './screenShare';
 import { callAudio, getWebRTC } from './webrtc';
 
 export type PeerLinkState = 'connecting' | 'connected' | 'reconnecting' | 'failed';
@@ -228,6 +229,46 @@ export class GroupCallEngine {
     });
   }
 
+  private screen: MediaStream | null = null;
+
+  isSharingScreen(): boolean {
+    return this.screen !== null;
+  }
+
+  /** Shares the screen with everyone in the call, in place of (or, on a voice call, as) the picture. */
+  async startScreenShare(onEnded: () => void): Promise<void> {
+    const local = this.local;
+    if (!local || this.closed || this.screen) return;
+    const screen = await captureScreen();
+    const track = screen.getVideoTracks()[0];
+    if (!track || this.closed) {
+      screen.getTracks().forEach((each) => each.stop());
+      return;
+    }
+    this.screen = screen;
+    track.addEventListener('ended', () => {
+      void this.stopScreenShare().then(onEnded);
+    });
+    for (const [peerId, link] of this.links) {
+      const swapped = await sendPicture(link.pc, local, track);
+      if (!swapped) this.events.onSignal(peerId, { kind: 'offer', sdp: await reoffer(link.pc) });
+    }
+    this.events.onLocalStream(screen.toURL());
+  }
+
+  async stopScreenShare(): Promise<void> {
+    const screen = this.screen;
+    if (!screen) return;
+    this.screen = null;
+    const camera = this.local?.getVideoTracks()[0] ?? null;
+    for (const link of this.links.values()) {
+      if (this.local) await sendPicture(link.pc, this.local, camera).catch(() => undefined);
+    }
+    screen.getTracks().forEach((each) => each.stop());
+    screen.release();
+    this.events.onLocalStream(camera && this.local ? this.local.toURL() : null);
+  }
+
   async switchCamera(): Promise<boolean> {
     const track = this.local?.getVideoTracks()[0];
     if (!track) return this.frontCamera;
@@ -241,6 +282,8 @@ export class GroupCallEngine {
   }
 
   close(): void {
+    this.screen?.getTracks().forEach((each) => each.stop());
+    this.screen = null;
     if (this.closed) return;
     this.closed = true;
     for (const peerId of [...this.links.keys()]) this.drop(peerId);

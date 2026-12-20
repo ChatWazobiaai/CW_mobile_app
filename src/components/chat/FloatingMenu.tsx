@@ -9,8 +9,11 @@ import { colors } from '@/theme';
 export type FloatingAction = 'voiceCall' | 'videoCall' | 'speaker' | 'camera';
 
 /** Frosted, see-through look for switches that are off. */
-const GLASS_FILL = 'rgba(255,255,255,0.12)';
-const GLASS_EDGE = 'rgba(255,255,255,0.28)';
+const GLASS_FILL = 'rgba(255,255,255,0.07)';
+/** Petals let the chat or call show through: white, but see-through. */
+const PETAL_FILL = 'rgba(255,255,255,0.72)';
+const DANGER_FILL = 'rgba(229,56,59,0.82)';
+const ACCEPT_FILL = 'rgba(37,194,110,0.82)';
 
 export interface FloatingItem<A extends string = string> {
   action: A;
@@ -59,7 +62,6 @@ const CHAT_ITEMS: FloatingItem<FloatingAction>[] = [
 ];
 
 /** Red for ending a call, so it reads at a glance. */
-const DANGER = '#E5383B';
 
 const MARGIN = 12;
 const SPAN = 150;
@@ -89,7 +91,8 @@ interface FanLayout {
  * ring outwards so every petal keeps room for its icon.
  */
 function layoutOf(diameter: number, span: number, count: number): FanLayout {
-  const inner = diameter / 2 + 8;
+  // The petals start tucked under the button's edge, so each one grows out from beneath it.
+  const inner = diameter / 2 - 6;
   const thickness = Math.max(40, diameter * 0.72);
   const petal = rad(span / count - PETAL_GAP);
   /** Width a petal needs across its middle. */
@@ -194,10 +197,7 @@ function Fan({
             <Svg width={box} height={box} style={StyleSheet.absoluteFill} pointerEvents="none">
               <Path
                 d={sectorPath(c, inner + 2, outer - 2, from, to)}
-                fill={item.tone === 'danger' ? DANGER : item.tone === 'accept' ? colors.switchOn : glass ? GLASS_FILL : colors.white}
-                stroke={glass ? GLASS_EDGE : colors.surfaceRaised}
-                strokeWidth={3}
-                strokeLinejoin="round"
+                fill={item.tone === 'danger' ? DANGER_FILL : item.tone === 'accept' ? ACCEPT_FILL : glass ? GLASS_FILL : PETAL_FILL}
               />
             </Svg>
             <Pressable
@@ -478,14 +478,12 @@ const styles = StyleSheet.create({
   fab: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.surfaceRaised,
+    backgroundColor: 'rgba(30,30,30,0.72)',
   },
   fabInner: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: 'rgba(60,60,60,0.7)',
   },
   fanLayer: { position: 'absolute' },
   lockLayer: { position: 'absolute', right: MARGIN },
@@ -494,16 +492,14 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: 12,
     borderRadius: 999,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.surfaceRaised,
+    backgroundColor: 'rgba(30,30,30,0.72)',
   },
-  lockNear: { backgroundColor: colors.pureWhite, borderColor: colors.pureWhite },
+  lockNear: { backgroundColor: colors.pureWhite },
   petalLayer: { position: 'absolute', left: 0, top: 0 },
   petalButton: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   petalPressed: { backgroundColor: colors.chatField },
   petalTonePressed: { opacity: 0.7 },
-  petalGlass: { overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: GLASS_EDGE },
+  petalGlass: { overflow: 'hidden' },
   previewFan: { position: 'absolute', left: 0, top: 0 },
   previewFab: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });

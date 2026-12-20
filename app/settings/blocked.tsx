@@ -23,7 +23,7 @@ export default function BlockedScreen() {
         <ScrollView contentContainerStyle={styles.list}>
           {blocked.map((peer) => (
             <View key={peer._id} style={styles.row}>
-              <Avatar uri={peer.profilePictureUrl} name={peer.name} size={44} />
+              <Avatar userId={peer._id} uri={peer.profilePictureUrl} name={peer.name} size={44} />
               <View style={styles.flex}>
                 <MediumText fontSize={16} numberOfLines={1}>
                   {peer.name}
