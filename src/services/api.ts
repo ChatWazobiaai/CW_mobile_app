@@ -44,7 +44,7 @@ import type {
   PublicProProfile,
   UserLookup, OfficialMessage, OfficialSettings, OfficialSummary } from '@/types/shared';
 
-import { API_URL } from './config';
+import { API_URL, APP_VERSION } from './config';
 import { getAccessToken, getRefreshToken, saveSession } from './tokenStorage';
 import { announceCreditsExhausted } from './creditEvents';
 
@@ -120,6 +120,7 @@ export function refreshSession(): Promise<AuthSession> {
 client.interceptors.request.use((config) => {
   const token = getAccessToken();
   if (token) config.headers.set('Authorization', `Bearer ${token}`);
+  config.headers.set('X-App-Version', APP_VERSION);
   return config;
 });
 

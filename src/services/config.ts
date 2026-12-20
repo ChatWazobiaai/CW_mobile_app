@@ -22,7 +22,8 @@ export const API_URL = resolveApiUrl();
 /** Expo Go ships a fixed set of native modules; native WebRTC is not one of them. */
 export const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
-export const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
+/** This build's version (1.2.0 and so on); the server hides features an older build can't show. */
+export const APP_VERSION: string = Constants.nativeAppVersion ?? Constants.expoConfig?.version ?? '0.0.0';
 
 /** The public website, home of the privacy policy and terms. */
 export const WEBSITE_URL = (process.env.EXPO_PUBLIC_WEBSITE_URL?.trim() || 'https://www.chatwazobiaai.com').replace(/\/+$/, '');
