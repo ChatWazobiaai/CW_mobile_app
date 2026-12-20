@@ -195,6 +195,20 @@ export default function ChatsScreen() {
           .catch((error: unknown) => toast.showError(codeOf(error))),
     });
 
+  const confirmLeave = (item: Conversation) =>
+    dialog.confirm({
+      title: t('groups.leaveTitle', { name: item.peer.name }),
+      message: t('groups.leaveMessage'),
+      confirmLabel: t('groups.leave'),
+      onConfirm: () => {
+        if (!item.group || !userId) return;
+        void api
+          .removeGroupMember(item.group._id, userId)
+          .then(() => dispatch(conversationRemoved(item.messagesArrayID)))
+          .catch((error: unknown) => toast.showError(codeOf(error)));
+      },
+    });
+
   const confirmDelete = (item: Conversation) =>
     dialog.confirm({
       title: t('chats.deleteTitle'),
@@ -488,7 +502,10 @@ export default function ChatsScreen() {
             if (isBlocked(peer._id)) void unblockUser(peer._id).catch((error: unknown) => toast.showError(codeOf(error)));
             else confirmBlock(peer);
           },
-          onReport: () => moreFor && setReporting({ userId: moreFor.peer._id, name: moreFor.peer.name }),
+          onReport: () =>
+            moreFor &&
+            setReporting(moreFor.group ? { groupId: moreFor.group._id, name: moreFor.peer.name } : { userId: moreFor.peer._id, name: moreFor.peer.name }),
+          onLeave: () => moreFor && confirmLeave(moreFor),
           onDelete: () => moreFor && confirmDelete(moreFor),
           onViewProfile: () => moreFor && router.push({ pathname: '/user/[id]', params: { id: moreFor.peer._id } }),
         }}

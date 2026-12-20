@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Ban, ChevronRight, EyeOff, Flag, Pin, PinOff, Star, StarOff, Trash2, type LucideIcon } from 'lucide-react-native';
+import { Archive, ArchiveRestore, Ban, ChevronRight, Flag, LockKeyhole, LogOut, Pin, PinOff, Star, StarOff, Trash2, type LucideIcon } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -23,6 +23,7 @@ export interface ChatActionsHandlers {
   onBlock: () => void;
   onReport: () => void;
   onDelete: () => void;
+  onLeave: () => void;
   onViewProfile: () => void;
 }
 
@@ -63,14 +64,17 @@ export function ChatActionsSheet({
         { key: 'pin', label: t(state.pinned ? 'chats.unpin' : 'chats.pin'), icon: state.pinned ? PinOff : Pin, onPress: run(handlers.onPin) },
         { key: 'fav', label: t(state.favourite ? 'chats.unfavourite' : 'chats.favourite'), icon: state.favourite ? StarOff : Star, onPress: run(handlers.onFavourite) },
         { key: 'archive', label: t(state.archived ? 'chats.unarchive' : 'chats.archive'), icon: state.archived ? ArchiveRestore : Archive, onPress: run(handlers.onArchive) },
-        { key: 'hide', label: t('chats.hide'), icon: EyeOff, onPress: run(handlers.onHide) },
+        // Moves the chat to Hidden chats, which a secret phrase locks.
+        { key: 'hide', label: t('groupInvite.lockChat'), icon: LockKeyhole, onPress: run(handlers.onHide) },
         ...(person
           ? [
               { key: 'block', label: t(state.blocked ? 'block.unblockShort' : 'block.blockShort'), icon: Ban, onPress: run(handlers.onBlock) },
               { key: 'report', label: t('chats.report'), icon: Flag, onPress: run(handlers.onReport) },
             ]
           : []),
-        { key: 'delete', label: t('chats.delete'), icon: Trash2, danger: true, onPress: run(handlers.onDelete) },
+        ...(chat.group ? [{ key: 'report-group', label: t('groupInvite.report'), icon: Flag, danger: true, onPress: run(handlers.onReport) }] : []),
+        { key: 'delete', label: t('groupInvite.deleteChat'), icon: Trash2, danger: true, onPress: run(handlers.onDelete) },
+        ...(chat.group ? [{ key: 'leave', label: t('groups.leave'), icon: LogOut, danger: true, onPress: run(handlers.onLeave) }] : []),
       ]
     : [];
 
