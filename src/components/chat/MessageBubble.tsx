@@ -543,6 +543,10 @@ export const MessageBubble = memo(MessageBubbleBase);
 
 /** The translation under the original, set apart by a thin line and the language it is in. */
 function TranslatedText({ text, color, mine, label }: { text: string; color: string; mine: boolean; label: string }) {
+  const { t } = useTranslation();
+  // A long translation is cut too, with its own "See more".
+  const [expanded, setExpanded] = useState(false);
+  const long = clipLong(text);
   return (
     <View style={[styles.translated, { borderTopColor: mine ? '#FFFFFF33' : '#00000018' }]}>
       <View style={styles.translatedLabel}>
@@ -552,7 +556,12 @@ function TranslatedText({ text, color, mine, label }: { text: string; color: str
         </MediumText>
       </View>
       <RegularText fontSize={15} color={color} selectable>
-        {text}
+        {long && !expanded ? long : text}
+        {long ? (
+          <RegularText fontSize={15} color={color} onPress={() => setExpanded((value) => !value)} style={styles.seeMore}>
+            {expanded ? `  ${t('chat.seeLess')}` : `… ${t('chat.seeMore')}`}
+          </RegularText>
+        ) : null}
       </RegularText>
     </View>
   );

@@ -3,7 +3,12 @@ import { clipLong } from '@/utils/clipLong';
 describe('clipLong', () => {
   it('leaves short messages whole', () => {
     expect(clipLong('Hello there')).toBeNull();
-    expect(clipLong('word '.repeat(80))).toBeNull();
+    expect(clipLong('word '.repeat(79))).toBeNull();
+  });
+  it('cuts at 80 words or 400 letters', () => {
+    expect(clipLong('go '.repeat(81))).not.toBeNull();
+    expect(clipLong('a'.repeat(401))).not.toBeNull();
+    expect(clipLong('go '.repeat(81))!.split(' ')).toHaveLength(60);
   });
   it('cuts a long message at a word, under 300 characters', () => {
     const text = 'Lagos traffic today '.repeat(40);
