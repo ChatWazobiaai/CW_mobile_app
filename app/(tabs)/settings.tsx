@@ -77,21 +77,12 @@ export default function SettingsScreen() {
   };
 
   // Who may put me straight into a group; anyone else sends an invitation I accept or decline.
-  const chooseGroupAdds = () =>
-    dialog.show({
-      title: t('groupInvite.whoCanAdd'),
-      message: t('groupInvite.whoCanAddHint'),
-      actions: [
-        ...(['everyone', 'contacts', 'nobody'] as const).map((policy) => ({
-          label: t(`groupInvite.policy.${policy}`),
-          onPress: () =>
-            void dispatch(updateProfile({ groupAdds: policy })).then((result) => {
-              if (updateProfile.rejected.match(result)) toast.showError(result.payload);
-            }),
-        })),
-        { label: t('common.cancel'), style: 'cancel' as const },
-      ],
+  const chooseGroupAdds = (policy: 'everyone' | 'contacts' | 'nobody') => {
+    if (policy === (user?.groupAdds ?? 'everyone')) return;
+    void dispatch(updateProfile({ groupAdds: policy })).then((result) => {
+      if (updateProfile.rejected.match(result)) toast.showError(result.payload);
     });
+  };
 
   const toggleReadReceipts = async (value: boolean) => {
     const result = await dispatch(updateProfile({ readReceipts: value }));
@@ -310,9 +301,28 @@ export default function SettingsScreen() {
           <SettingsRow
             icon={<UsersRound size={18} color={colors.primary} />}
             title={t('groupInvite.whoCanAdd')}
-            value={t(`groupInvite.policy.${user?.groupAdds ?? 'everyone'}`)}
             hint={t('groupInvite.whoCanAddHint')}
-            onPress={chooseGroupAdds}
+            below={
+              // The choices sit right in the row and wrap onto a new line on narrow phones.
+              <View style={styles.choices} accessibilityRole="radiogroup">
+                {(['everyone', 'contacts', 'nobody'] as const).map((policy) => {
+                  const on = (user?.groupAdds ?? 'everyone') === policy;
+                  return (
+                    <Pressable
+                      key={policy}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: on }}
+                      onPress={() => chooseGroupAdds(policy)}
+                      style={({ pressed }) => [styles.choice, on ? styles.choiceOn : null, pressed ? styles.pressed : null]}
+                    >
+                      <MediumText fontSize={13} color={on ? colors.black : colors.white} numberOfLines={1}>
+                        {t(`groupInvite.policy.${policy}`)}
+                      </MediumText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            }
           />
           <SettingsRow
             icon={<Radar size={18} color={colors.primary} />}
@@ -471,6 +481,9 @@ export default function SettingsScreen() {
 const TAP_GREEN = '#25C26E';
 
 const styles = StyleSheet.create({
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: { paddingHorizontal: 14, height: 34, borderRadius: 17, justifyContent: 'center', backgroundColor: colors.cardStrong },
+  choiceOn: { backgroundColor: colors.white },
   pressed: { opacity: 0.8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   content: { paddingTop: 12, paddingBottom: 120, gap: 24 },
