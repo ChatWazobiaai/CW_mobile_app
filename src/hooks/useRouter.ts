@@ -1,10 +1,13 @@
 import { useRouter as useExpoRouter } from 'expo-router';
 import { useMemo } from 'react';
 
-/** The same move again within this long is a double tap, and is dropped. */
-const SAME_MOVE_MS = 800;
+/**
+ * The same move again within this long is a double tap, and is dropped. Long enough to cover a
+ * slow Android screen opening, when a second tap can land before the new screen covers the button.
+ */
+const SAME_MOVE_MS = 1500;
 /** Any two moves this close together: the second is dropped too. */
-const ANY_MOVE_MS = 350;
+const ANY_MOVE_MS = 700;
 
 let last: { key: string; at: number } | null = null;
 /** Moves made together in one go (close all, then open home) are one action, not a double tap. */
