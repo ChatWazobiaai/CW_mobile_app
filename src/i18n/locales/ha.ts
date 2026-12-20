@@ -64,6 +64,7 @@ export const ha: Translations = {
     lastSeen: "An gani na ƙarshe {{time}}",
   },
   errors: {
+    SCREEN_BUSY: "Wani yana raba allonsa yanzu.",
     EMAIL_DISPOSABLE: "Yi amfani da imel ɗinka, ba na wucin gadi ba.",
     PHONE_TAKEN: "Wani asusu yana amfani da wannan lamba.",
     EMAIL_TAKEN: "Wani asusu yana amfani da wannan imel.",
@@ -495,6 +496,15 @@ export const ha: Translations = {
     continueAs: "Ci gaba a matsayin {{name}}",
   },
   calls: {
+    askedToShare: "Ka nemi {{name}} ya bar ka raba allonka",
+    askedHostToShare: "Ka nemi mai kira ya bar ka raba allonka",
+    askedForVideo: "Ka nemi {{name}} ku koma bidiyo",
+    shareDeclined: "An ƙi raba allo",
+    videoDeclined: "An ƙi bidiyo",
+    screenAskPrompt: "{{name}} yana son raba allonsa",
+    videoAskPrompt: "{{name}} yana son komawa bidiyo",
+    promptDecline: "Ƙi",
+    promptAllow: "Bari",
     peerSharing: "{{name}} yana raba allonsa",
     backToCall: "Koma kira",
     viewScreen: "Duba allon da aka raba",

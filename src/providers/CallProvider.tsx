@@ -26,6 +26,12 @@ export interface LiveCall {
   sharingScreen?: boolean;
   /** The other person is sharing their screen: it fills my call screen. */
   peerSharingScreen?: boolean;
+  /** The other person asked to share their screen (I started the call): waiting for my Allow / Decline. */
+  screenAsked?: boolean;
+  /** The other person asked to turn this voice call into a video call: waiting for my answer. */
+  videoAsked?: boolean;
+  /** I asked them for something (video or my screen) and am waiting for their answer. */
+  waitingFor?: 'video' | 'screen' | null;
   session: CallSession;
   direction: 'incoming' | 'outgoing';
   phase: CallPhase;
@@ -62,8 +68,14 @@ interface CallApi {
   toggleCamera: () => void;
   /** Voice call only: turns my camera on, making it a video call for both of us. */
   upgradeToVideo: () => void;
-  /** Starts or stops sharing my screen (Android). */
+  /** Voice call: asks the other person to switch to video; their yes turns my camera on. */
+  requestVideo: () => void;
+  /** Answers the other person's request to switch to video. */
+  answerVideo: (allow: boolean) => void;
+  /** Starts or stops sharing my screen (Android, video calls). Without the caller's approval it asks first. */
   toggleScreenShare: () => void;
+  /** The caller answers the other person's request to share their screen. */
+  answerScreen: (allow: boolean) => void;
   switchCamera: () => void;
   toggleSpeaker: () => void;
   toggleCaptions: () => void;
@@ -410,10 +422,37 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       .catch(() => toast.show(t('calls.permission'), 'error'));
   }, [sendMediaState, t, toast, update]);
 
-  const toggleScreenShare = useCallback(() => {
+  const upgradeToVideoRef = useRef(upgradeToVideo);
+  useEffect(() => {
+    upgradeToVideoRef.current = upgradeToVideo;
+  }, [upgradeToVideo]);
+
+  /** Opens the phone's screen capture and tells the other person (only once the server allows it). */
+  const beginScreenShare = useCallback(() => {
     const current = callRef.current;
     const engine = engineRef.current;
     if (!current || !engine || current.phase !== 'active') return;
+    const callId = current.session.callId;
+    const tell = (on: boolean) => getSocket().emit('call:screen', { callId, on });
+    const stopped = () => {
+      patch(callId, { sharingScreen: false });
+      tell(false);
+    };
+    void engine
+      .startScreenShare(stopped)
+      .then(() => {
+        if (!engine.isSharingScreen()) return;
+        patch(callId, { sharingScreen: true });
+        tell(true);
+      })
+      // Most often the person declined the phone's own "start recording?" prompt.
+      .catch(() => toast.show(t('calls.screenShareFailed'), 'error'));
+  }, [patch, t, toast]);
+
+  const toggleScreenShare = useCallback(() => {
+    const current = callRef.current;
+    const engine = engineRef.current;
+    if (!current || !engine || current.phase !== 'active' || current.session.type !== 'video') return;
     const callId = current.session.callId;
     // The other person is told, so their phone shows my screen full size.
     const tell = (on: boolean) => getSocket().emit('call:screen', { callId, on });
@@ -425,16 +464,49 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       void engine.stopScreenShare().then(stopped);
       return;
     }
-    void engine
-      .startScreenShare(stopped)
-      .then(() => {
-        if (!engine.isSharingScreen()) return;
-        patch(callId, { sharingScreen: true });
-        tell(true);
+    // The caller shares at once; the person called asks the caller first. One screen at a time.
+    withAck<{ status: 'granted' | 'asked' }>((ack) => getSocket().emit('call:screenRequest', { callId }, ack))
+      .then(({ status }) => {
+        if (status === 'granted') beginScreenShare();
+        else {
+          patch(callId, { waitingFor: 'screen' });
+          toast.show(t('calls.askedToShare', { name: current.session.peer.name }));
+        }
       })
-      // Most often the person declined the phone's own "start recording?" prompt.
-      .catch(() => toast.show(t('calls.screenShareFailed'), 'error'));
+      .catch((error: unknown) => toast.showError(toApiError(error).code));
+  }, [beginScreenShare, patch, t, toast]);
+
+  const answerScreen = useCallback(
+    (allow: boolean) => {
+      const current = callRef.current;
+      if (!current) return;
+      patch(current.session.callId, { screenAsked: false });
+      getSocket().emit('call:screenAnswer', { callId: current.session.callId, userId: current.session.peer._id, allow });
+    },
+    [patch],
+  );
+
+  const requestVideo = useCallback(() => {
+    const current = callRef.current;
+    if (!current || current.phase !== 'active' || current.session.type === 'video') return;
+    const callId = current.session.callId;
+    withAck<void>((ack) => getSocket().emit('call:videoRequest', { callId }, ack))
+      .then(() => {
+        patch(callId, { waitingFor: 'video' });
+        toast.show(t('calls.askedForVideo', { name: current.session.peer.name }));
+      })
+      .catch((error: unknown) => toast.showError(toApiError(error).code));
   }, [patch, t, toast]);
+
+  const answerVideo = useCallback(
+    (allow: boolean) => {
+      const current = callRef.current;
+      if (!current) return;
+      patch(current.session.callId, { videoAsked: false });
+      getSocket().emit('call:videoAnswer', { callId: current.session.callId, allow });
+    },
+    [patch],
+  );
 
   const toggleCamera = useCallback(() => {
     const current = callRef.current;
@@ -586,6 +658,18 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       finish(payload.callId, payload.reason, payload.durationSeconds);
     };
 
+    const onScreenAsk = (payload: { callId: string; userId: string }) => patch(payload.callId, { screenAsked: true });
+    const onVideoAsk = (payload: { callId: string; userId: string }) => patch(payload.callId, { videoAsked: true });
+    const onScreenAnswer = (payload: { callId: string; allow: boolean }) => {
+      patch(payload.callId, { waitingFor: null });
+      if (payload.allow) beginScreenShare();
+      else toast.show(t('calls.shareDeclined'));
+    };
+    const onVideoAnswer = (payload: { callId: string; allow: boolean }) => {
+      patch(payload.callId, { waitingFor: null });
+      if (payload.allow) upgradeToVideoRef.current();
+      else toast.show(t('calls.videoDeclined'));
+    };
     const onScreen = (payload: { callId: string; userId: string; on: boolean }) => {
       if (payload.userId === userId) return;
       patch(payload.callId, { peerSharingScreen: payload.on });
@@ -630,6 +714,10 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     socket.on('call:ended', onEnded);
     socket.on('call:media', onMedia);
     socket.on('call:screen', onScreen);
+    socket.on('call:screenAsk', onScreenAsk);
+    socket.on('call:videoAsk', onVideoAsk);
+    socket.on('call:screenAnswer', onScreenAnswer);
+    socket.on('call:videoAnswer', onVideoAnswer);
     return () => {
       socket.off('connect', onConnect);
       socket.off('call:captions', onCaptionsWanted);
@@ -640,8 +728,12 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       socket.off('call:ended', onEnded);
       socket.off('call:media', onMedia);
       socket.off('call:screen', onScreen);
+      socket.off('call:screenAsk', onScreenAsk);
+      socket.off('call:videoAsk', onVideoAsk);
+      socket.off('call:screenAnswer', onScreenAnswer);
+      socket.off('call:videoAnswer', onVideoAnswer);
     };
-  }, [finish, patch, releaseMedia, router, startTranscribing, stopTranscribing, update, userId]);
+  }, [beginScreenShare, finish, patch, releaseMedia, router, startTranscribing, stopTranscribing, t, toast, update, userId]);
 
   useEffect(
     () => () => {
@@ -661,12 +753,15 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       toggleMute,
       toggleCamera,
       upgradeToVideo,
+      requestVideo,
+      answerVideo,
       toggleScreenShare,
+      answerScreen,
       switchCamera,
       toggleSpeaker,
       toggleCaptions,
     }),
-    [accept, call, hangup, startCall, switchCamera, toggleCamera, toggleMute, toggleSpeaker, toggleCaptions, upgradeToVideo, toggleScreenShare],
+    [accept, call, hangup, startCall, switchCamera, toggleCamera, toggleMute, toggleSpeaker, toggleCaptions, upgradeToVideo, toggleScreenShare, requestVideo, answerVideo, answerScreen],
   );
 
   return <CallContext.Provider value={value}>{children}</CallContext.Provider>;

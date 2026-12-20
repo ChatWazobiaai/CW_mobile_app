@@ -64,6 +64,7 @@ export const yo: Translations = {
     lastSeen: "Ìgbà ìkẹyìn tí a rí i: {{time}}",
   },
   errors: {
+    SCREEN_BUSY: "Ẹlòmíì ti ń pín ojú-ìbòjú rẹ̀.",
     EMAIL_DISPOSABLE: "Lo ímeèlì tìrẹ, kì í ṣe ti ìgbà díẹ̀.",
     PHONE_TAKEN: "Àkọọ́lẹ̀ míràn ń lo nọ́ńbà yẹn.",
     EMAIL_TAKEN: "Àkọọ́lẹ̀ míràn ń lo ímeèlì yẹn.",
@@ -495,6 +496,15 @@ export const yo: Translations = {
     continueAs: "Tẹ̀síwájú bí {{name}}",
   },
   calls: {
+    askedToShare: "O ti béèrè lọ́wọ́ {{name}} láti pín ojú-ìbòjú rẹ",
+    askedHostToShare: "O ti béèrè lọ́wọ́ olùpè láti pín ojú-ìbòjú rẹ",
+    askedForVideo: "O ti béèrè lọ́wọ́ {{name}} láti yí sí fídíò",
+    shareDeclined: "Wọ́n kọ pínpín ojú-ìbòjú",
+    videoDeclined: "Wọ́n kọ fídíò",
+    screenAskPrompt: "{{name}} fẹ́ pín ojú-ìbòjú rẹ̀",
+    videoAskPrompt: "{{name}} fẹ́ yí sí fídíò",
+    promptDecline: "Kọ̀",
+    promptAllow: "Gbà",
     peerSharing: "{{name}} ń pín ojú-ìbòjú rẹ̀",
     backToCall: "Padà sí ìpè",
     viewScreen: "Wo ojú-ìbòjú tí wọ́n pín",

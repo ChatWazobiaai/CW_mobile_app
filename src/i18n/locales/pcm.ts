@@ -64,6 +64,7 @@ export const pcm: Translations = {
     lastSeen: "Last see {{time}}",
   },
   errors: {
+    SCREEN_BUSY: "Another person dey share their screen already.",
     EMAIL_DISPOSABLE: "Use your own email, no be temporary one.",
     PHONE_TAKEN: "Another account dey use that number.",
     EMAIL_TAKEN: "Another account dey use that email.",
@@ -495,6 +496,15 @@ export const pcm: Translations = {
     continueAs: "Continue as {{name}}",
   },
   calls: {
+    askedToShare: "You don ask {{name}} make you share your screen",
+    askedHostToShare: "You don ask the person wey call make you share your screen",
+    askedForVideo: "You don ask {{name}} make una switch to video",
+    shareDeclined: "Dem no gree for screen sharing",
+    videoDeclined: "Dem no gree for video",
+    screenAskPrompt: "{{name}} wan share their screen",
+    videoAskPrompt: "{{name}} wan switch to video",
+    promptDecline: "No",
+    promptAllow: "Allow",
     peerSharing: "{{name}} dey share their screen",
     backToCall: "Go back to call",
     viewScreen: "See the shared screen",

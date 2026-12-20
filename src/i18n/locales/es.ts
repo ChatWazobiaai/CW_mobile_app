@@ -64,6 +64,7 @@ export const es: Translations = {
     lastSeen: 'Últ. vez {{time}}',
   },
   errors: {
+    SCREEN_BUSY: "Otra persona ya está compartiendo su pantalla.",
     EMAIL_DISPOSABLE: "Usa tu propio correo, no uno temporal.",
     PHONE_TAKEN: "Otra cuenta usa ese número.",
     EMAIL_TAKEN: "Otra cuenta usa ese correo.",
@@ -495,6 +496,15 @@ export const es: Translations = {
     continueAs: 'Continuar como {{name}}',
   },
   calls: {
+    askedToShare: "Le pediste a {{name}} compartir tu pantalla",
+    askedHostToShare: "Le pediste al anfitrión compartir tu pantalla",
+    askedForVideo: "Le pediste a {{name}} pasar a video",
+    shareDeclined: "Se rechazó compartir pantalla",
+    videoDeclined: "Se rechazó el video",
+    screenAskPrompt: "{{name}} quiere compartir su pantalla",
+    videoAskPrompt: "{{name}} quiere pasar a video",
+    promptDecline: "Rechazar",
+    promptAllow: "Permitir",
     peerSharing: "{{name}} está compartiendo su pantalla",
     backToCall: "Volver a la llamada",
     viewScreen: "Ver pantalla compartida",

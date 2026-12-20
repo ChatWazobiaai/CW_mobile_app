@@ -64,6 +64,7 @@ export const ig: Translations = {
     lastSeen: "Ahụrụ ikpeazụ {{time}}",
   },
   errors: {
+    SCREEN_BUSY: "Onye ọzọ na-ekesa ihuenyo ya ugbu a.",
     EMAIL_DISPOSABLE: "Jiri email nke gị, ọ bụghị nke nwa oge.",
     PHONE_TAKEN: "Akaụntụ ọzọ na-eji nọmba ahụ.",
     EMAIL_TAKEN: "Akaụntụ ọzọ na-eji email ahụ.",
@@ -495,6 +496,15 @@ export const ig: Translations = {
     continueAs: "Gaa n'ihu dị ka {{name}}",
   },
   calls: {
+    askedToShare: "Ị rịọla {{name}} ka ị kesaa ihuenyo gị",
+    askedHostToShare: "Ị rịọla onye kpọrọ oku ka ị kesaa ihuenyo gị",
+    askedForVideo: "Ị rịọla {{name}} ka unu gbanwee gaa vidiyo",
+    shareDeclined: "A jụrụ ịkesa ihuenyo",
+    videoDeclined: "A jụrụ vidiyo",
+    screenAskPrompt: "{{name}} chọrọ ikesa ihuenyo ya",
+    videoAskPrompt: "{{name}} chọrọ ịgbanwe gaa vidiyo",
+    promptDecline: "Jụ",
+    promptAllow: "Kwe",
     peerSharing: "{{name}} na-ekesa ihuenyo ya",
     backToCall: "Laghachi n'oku",
     viewScreen: "Lee ihuenyo e kesara",

@@ -64,6 +64,7 @@ export const fr: Translations = {
     lastSeen: 'Vu(e) {{time}}',
   },
   errors: {
+    SCREEN_BUSY: "Quelqu'un d'autre partage déjà son écran.",
     EMAIL_DISPOSABLE: "Utilisez votre propre e-mail, pas une adresse temporaire.",
     PHONE_TAKEN: "Un autre compte utilise ce numéro.",
     EMAIL_TAKEN: "Un autre compte utilise cet e-mail.",
@@ -495,6 +496,15 @@ export const fr: Translations = {
     continueAs: 'Continuer en tant que {{name}}',
   },
   calls: {
+    askedToShare: "Vous avez demandé à {{name}} de partager votre écran",
+    askedHostToShare: "Vous avez demandé à l'hôte de partager votre écran",
+    askedForVideo: "Vous avez demandé à {{name}} de passer en vidéo",
+    shareDeclined: "Le partage d'écran a été refusé",
+    videoDeclined: "La vidéo a été refusée",
+    screenAskPrompt: "{{name}} veut partager son écran",
+    videoAskPrompt: "{{name}} veut passer en vidéo",
+    promptDecline: "Refuser",
+    promptAllow: "Autoriser",
     peerSharing: "{{name}} partage son écran",
     backToCall: "Retour à l'appel",
     viewScreen: "Voir l'écran partagé",

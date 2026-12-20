@@ -62,6 +62,7 @@ export const en = {
     lastSeen: 'Last seen {{time}}',
   },
   errors: {
+    SCREEN_BUSY: "Someone else is sharing their screen.",
     EMAIL_DISPOSABLE: "Use your own email, not a temporary one.",
     PHONE_TAKEN: "Another account uses that number.",
     EMAIL_TAKEN: "Another account uses that email.",
@@ -493,6 +494,15 @@ export const en = {
     continueAs: 'Continue as {{name}}',
   },
   calls: {
+    askedToShare: "Asked {{name}} to let you share your screen",
+    askedHostToShare: "Asked the host to let you share your screen",
+    askedForVideo: "Asked {{name}} to switch to video",
+    shareDeclined: "Screen sharing was declined",
+    videoDeclined: "Video was declined",
+    screenAskPrompt: "{{name}} wants to share their screen",
+    videoAskPrompt: "{{name}} wants to switch to video",
+    promptDecline: "Decline",
+    promptAllow: "Allow",
     peerSharing: "{{name}} is sharing their screen",
     backToCall: "Back to call",
     viewScreen: "View shared screen",

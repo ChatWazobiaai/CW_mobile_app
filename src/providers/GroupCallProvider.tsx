@@ -40,6 +40,10 @@ export interface LiveGroupCall {
   sharingScreen?: boolean;
   /** Who else in the call is sharing their screen now (it fills my call screen), or null. */
   screenSharer?: string | null;
+  /** Someone asked me (the host) to share their screen: waiting for my Allow / Decline. */
+  screenAskFrom?: string | null;
+  /** I asked the host to share my screen and am waiting for the answer. */
+  waitingForScreen?: boolean;
   joinedAt: number | null;
 }
 
@@ -57,8 +61,10 @@ interface GroupCallApi {
   toggleCamera: () => void;
   switchCamera: () => void;
   toggleSpeaker: () => void;
-  /** Starts or stops sharing my screen (Android). */
+  /** Starts or stops sharing my screen (Android, video calls). Anyone but the host asks the host first. */
   toggleScreenShare: () => void;
+  /** The host answers someone's request to share their screen. */
+  answerScreen: (allow: boolean) => void;
 }
 
 const GroupCallContext = createContext<GroupCallApi | null>(null);
@@ -379,7 +385,8 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
     void created.switchCamera().then((front) => update((current) => (current ? { ...current, frontCamera: front } : current)));
   }, [update]);
 
-  const toggleScreenShare = useCallback(() => {
+  /** Opens the phone's screen capture and tells everyone (only once the server allows it). */
+  const beginScreenShare = useCallback(() => {
     const created = engine.current;
     if (!created || ref.current?.phase !== 'active') return;
     const callId = ref.current.session.callId;
@@ -388,10 +395,6 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
       // Everyone else is told, so their phones show my screen full size.
       getSocket().emit('gcall:screen', { callId, on });
     };
-    if (created.isSharingScreen()) {
-      void created.stopScreenShare().then(() => mark(false));
-      return;
-    }
     void created
       .startScreenShare(() => mark(false))
       .then(() => {
@@ -399,6 +402,42 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
       })
       .catch(() => toast.show(t('calls.screenShareFailed'), 'error'));
   }, [t, toast, update]);
+
+  const toggleScreenShare = useCallback(() => {
+    const created = engine.current;
+    const current = ref.current;
+    if (!created || !current || current.phase !== 'active' || current.session.type !== 'video') return;
+    const callId = current.session.callId;
+    if (created.isSharingScreen()) {
+      void created.stopScreenShare().then(() => {
+        update((latest) => (latest ? { ...latest, sharingScreen: false } : latest));
+        getSocket().emit('gcall:screen', { callId, on: false });
+      });
+      return;
+    }
+    // The host shares at once; anyone else asks the host first. One screen at a time.
+    withAck<{ status: 'granted' | 'asked' }>((ack) => getSocket().emit('gcall:screenRequest', { callId }, ack))
+      .then(({ status }) => {
+        if (status === 'granted') beginScreenShare();
+        else {
+          update((latest) => (latest ? { ...latest, waitingForScreen: true } : latest));
+          toast.show(t('calls.askedHostToShare'));
+        }
+      })
+      .catch((error: unknown) => toast.showError(toApiError(error).code));
+  }, [beginScreenShare, t, toast, update]);
+
+  /** The host answers someone's request to share their screen. */
+  const answerScreen = useCallback(
+    (allow: boolean) => {
+      const current = ref.current;
+      const asker = current?.screenAskFrom;
+      if (!current || !asker) return;
+      update((latest) => (latest ? { ...latest, screenAskFrom: null } : latest));
+      getSocket().emit('gcall:screenAnswer', { callId: current.session.callId, userId: asker, allow });
+    },
+    [update],
+  );
 
   const toggleSpeaker = useCallback(() => {
     const current = ref.current;
@@ -460,6 +499,13 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
       hangupOneToOne();
       void join(session, true);
     };
+    const onScreenAsk = ({ callId, userId: who }: { callId: string; userId: string }) =>
+      update((current) => (current && current.session.callId === callId ? { ...current, screenAskFrom: who } : current));
+    const onScreenAnswer = ({ callId, allow }: { callId: string; allow: boolean }) => {
+      update((current) => (current && current.session.callId === callId ? { ...current, waitingForScreen: false } : current));
+      if (allow) beginScreenShare();
+      else toast.show(t('calls.shareDeclined'));
+    };
     const onScreen = ({ callId, userId: who, on }: { callId: string; userId: string; on: boolean }) =>
       update((current) =>
         current && current.session.callId === callId
@@ -487,6 +533,8 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
     socket.on('gcall:signal', onSignal);
     socket.on('gcall:media', onMedia);
     socket.on('gcall:screen', onScreen);
+    socket.on('gcall:screenAsk', onScreenAsk);
+    socket.on('gcall:screenAnswer', onScreenAnswer);
     socket.on('gcall:upgrade', onUpgrade);
     socket.on('connect', onConnect);
     return () => {
@@ -498,11 +546,13 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
       socket.off('gcall:signal', onSignal);
       socket.off('gcall:media', onMedia);
       socket.off('gcall:screen', onScreen);
+      socket.off('gcall:screenAsk', onScreenAsk);
+      socket.off('gcall:screenAnswer', onScreenAnswer);
       socket.off('gcall:upgrade', onUpgrade);
       socket.off('connect', onConnect);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enter, finish, hangupOneToOne, join, patchMember, router, update, userId]);
+  }, [beginScreenShare, enter, finish, hangupOneToOne, join, patchMember, router, t, toast, update, userId]);
 
   // Signing out ends any call.
   useEffect(() => {
@@ -515,8 +565,8 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
   }, [update, userId]);
 
   const value = useMemo(
-    () => ({ groupCall, running, start, join, addPeople, decline, leave, toggleMute, toggleCamera, switchCamera, toggleSpeaker, toggleScreenShare }),
-    [addPeople, decline, groupCall, join, leave, running, start, switchCamera, toggleCamera, toggleMute, toggleSpeaker, toggleScreenShare],
+    () => ({ groupCall, running, start, join, addPeople, decline, leave, toggleMute, toggleCamera, switchCamera, toggleSpeaker, toggleScreenShare, answerScreen }),
+    [addPeople, decline, groupCall, join, leave, running, start, switchCamera, toggleCamera, toggleMute, toggleSpeaker, toggleScreenShare, answerScreen],
   );
   return <GroupCallContext.Provider value={value}>{children}</GroupCallContext.Provider>;
 }

@@ -1,4 +1,5 @@
 import { CallMenu, type CallMenuItem } from '@/components/call/CallMenu';
+import { CallPrompt } from '@/components/call/CallPrompt';
 import { CallReactionLayer } from '@/components/call/CallReactions';
 import { screenShareSupported } from '@/services/screenShare';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -109,7 +110,7 @@ export default function CallScreen() {
   const router = useRouter();
   const toast = useToast();
   const params = useLocalSearchParams<{ id: string; action?: string }>();
-  const { call, accept, hangup, toggleMute, toggleCamera, upgradeToVideo, toggleScreenShare, switchCamera, toggleSpeaker, toggleCaptions } = useCall();
+  const { call, accept, hangup, toggleMute, toggleCamera, requestVideo, answerVideo, toggleScreenShare, answerScreen, switchCamera, toggleSpeaker, toggleCaptions } = useCall();
   const current = call && call.session.callId === params.id ? call : null;
   const elapsed = useElapsed(current);
   const floatingSize = useAppSelector((state) => state.preferences.floatingButtonSize);
@@ -239,7 +240,8 @@ export default function CallScreen() {
   const canFlip = video && !current.cameraOff && phase !== 'ended';
   const canAdd = phase === 'active';
   const menuItems: CallMenuItem[] = [
-    ...(screenShareSupported && phase === 'active'
+    // Screens are shared on video calls only.
+    ...(screenShareSupported && phase === 'active' && video
       ? [{ key: 'share', label: t(current.sharingScreen ? 'calls.stopSharing' : 'calls.shareScreen'), Icon: current.sharingScreen ? ScreenShareOff : ScreenShare, on: Boolean(current.sharingScreen), onPress: toggleScreenShare }]
       : []),
     ...(canFlip ? [{ key: 'flip', label: t('calls.switchCamera'), Icon: SwitchCamera, onPress: switchCamera }] : []),
@@ -260,7 +262,8 @@ export default function CallScreen() {
     if (action === 'speaker') toggleSpeaker();
     else if (action === 'camera') toggleCamera();
     else if (action === 'toVideo') {
-      if (phase === 'active') upgradeToVideo();
+      // The other person is asked first; their yes turns my camera on.
+      if (phase === 'active') requestVideo();
       else toast.show(t('calls.videoAfterAnswer'));
     }
     else if (action === 'mute') toggleMute();
@@ -423,6 +426,11 @@ export default function CallScreen() {
           ) : null}
         </View>
       </SafeAreaView>
+      {phase === 'active' && current.videoAsked ? (
+        <CallPrompt text={t('calls.videoAskPrompt', { name: session.peer.name })} Icon={Video} onAnswer={answerVideo} />
+      ) : phase === 'active' && current.screenAsked ? (
+        <CallPrompt text={t('calls.screenAskPrompt', { name: session.peer.name })} Icon={ScreenShare} onAnswer={answerScreen} />
+      ) : null}
       {screenMode && RTCView !== null && current.remoteStreamURL ? (
         <View style={styles.screenView}>
           <RTCView streamURL={current.remoteStreamURL} objectFit="contain" style={StyleSheet.absoluteFill} zOrder={2} />

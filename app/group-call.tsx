@@ -1,4 +1,5 @@
 import { CallMenu } from '@/components/call/CallMenu';
+import { CallPrompt } from '@/components/call/CallPrompt';
 import { CallReactionLayer } from '@/components/call/CallReactions';
 import { screenShareSupported } from '@/services/screenShare';
 import { BlurView } from 'expo-blur';
@@ -97,7 +98,7 @@ export default function GroupCallScreen() {
   const router = useRouter();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const me = useAppSelector((state) => state.user.user);
-  const { groupCall, join, decline, leave, toggleMute, toggleCamera, switchCamera, toggleSpeaker, toggleScreenShare } = useGroupCall();
+  const { groupCall, join, decline, leave, toggleMute, toggleCamera, switchCamera, toggleSpeaker, toggleScreenShare, answerScreen } = useGroupCall();
   const [now, setNow] = useState(Date.now());
   /** Someone picked from the tray, shown in the grid in place of the last tile. */
   const [pinned, setPinned] = useState<string | null>(null);
@@ -204,7 +205,7 @@ export default function GroupCallScreen() {
               callId={session.callId}
               group
               items={
-                screenShareSupported
+                screenShareSupported && video
                   ? [{ key: 'share', label: t(groupCall.sharingScreen ? 'calls.stopSharing' : 'calls.shareScreen'), Icon: groupCall.sharingScreen ? ScreenShareOff : ScreenShare, on: Boolean(groupCall.sharingScreen), onPress: toggleScreenShare }]
                   : []
               }
@@ -306,6 +307,13 @@ export default function GroupCallScreen() {
             {t('calls.viewScreen')}
           </MediumText>
         </Pressable>
+      ) : null}
+      {phase === 'active' && groupCall.screenAskFrom ? (
+        <CallPrompt
+          text={t('calls.screenAskPrompt', { name: session.participants.find((peer) => peer._id === groupCall.screenAskFrom)?.name ?? '' })}
+          Icon={ScreenShare}
+          onAnswer={answerScreen}
+        />
       ) : null}
       {screenMode && sharer?.streamURL && ScreenView ? (
         <View style={styles.screenView}>

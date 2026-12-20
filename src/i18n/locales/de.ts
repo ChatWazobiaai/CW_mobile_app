@@ -64,6 +64,7 @@ export const de: Translations = {
     lastSeen: 'Zuletzt online {{time}}',
   },
   errors: {
+    SCREEN_BUSY: "Jemand anderes teilt bereits den Bildschirm.",
     EMAIL_DISPOSABLE: "Nutze deine eigene E-Mail, keine Wegwerfadresse.",
     PHONE_TAKEN: "Ein anderes Konto nutzt diese Nummer.",
     EMAIL_TAKEN: "Ein anderes Konto nutzt diese E-Mail.",
@@ -495,6 +496,15 @@ export const de: Translations = {
     continueAs: 'Weiter als {{name}}',
   },
   calls: {
+    askedToShare: "{{name}} gefragt, ob du deinen Bildschirm teilen darfst",
+    askedHostToShare: "Den Gastgeber gefragt, ob du deinen Bildschirm teilen darfst",
+    askedForVideo: "{{name}} gefragt, zu Video zu wechseln",
+    shareDeclined: "Bildschirmfreigabe wurde abgelehnt",
+    videoDeclined: "Video wurde abgelehnt",
+    screenAskPrompt: "{{name}} möchte den Bildschirm teilen",
+    videoAskPrompt: "{{name}} möchte zu Video wechseln",
+    promptDecline: "Ablehnen",
+    promptAllow: "Erlauben",
     peerSharing: "{{name}} teilt den Bildschirm",
     backToCall: "Zurück zum Anruf",
     viewScreen: "Geteilten Bildschirm ansehen",
