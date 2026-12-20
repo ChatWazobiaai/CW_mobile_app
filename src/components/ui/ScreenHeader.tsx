@@ -14,9 +14,11 @@ interface ScreenHeaderProps {
   onBack?: () => void;
   hideBack?: boolean;
   tint?: string;
+  /** Title size; 22 by default. */
+  titleSize?: number;
 }
 
-export function ScreenHeader({ title, subtitle, right, onBack, hideBack = false, tint = colors.white }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, right, onBack, hideBack = false, tint = colors.white, titleSize = 22 }: ScreenHeaderProps) {
   const router = useRouter();
   const goBack = () => {
     if (onBack) onBack();
@@ -31,7 +33,7 @@ export function ScreenHeader({ title, subtitle, right, onBack, hideBack = false,
         </Pressable>
       )}
       <View style={styles.titles}>
-        <BoldText fontSize={22} color={tint} numberOfLines={1}>
+        <BoldText fontSize={titleSize} color={tint} numberOfLines={1}>
           {title}
         </BoldText>
         {subtitle ? (

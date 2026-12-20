@@ -461,6 +461,11 @@ export const ha: Translations = {
     closeMenu: "Rufe ayyuka masu sauri",
   },
   tapConnect: {
+    discoverable: "Bari mutanen kusa su same ni",
+    discoverableHint: "Idan manhajar a buɗe take, mutane a Wi‑Fi ɗaya za su ga sunanka da hotonka a TapConnect. Ba a raba komai sai ka karɓa.",
+    passivePrompt: "Yana kusa da kai. Ba a raba komai sai ka karɓa.",
+    seeRequest: "Duba buƙata",
+    notNow: "Ba yanzu ba",
     nearby: "Nemo mutane kusa da kai",
     open: "Buɗe",
     title: "TapConnect",

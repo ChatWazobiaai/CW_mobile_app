@@ -155,7 +155,7 @@ export interface OtpTicket {
 }
 
 export type ProfileUpdate = Partial<
-  Pick<User, 'username' | 'profilePictureUrl' | 'language' | 'translationLanguage' | 'autoTranslate' | 'readReceipts' | 'readAloudVoice' | 'promoPushes' | 'pinnedChats' | 'favouriteChats' | 'archivedChats' | 'groupAdds' | 'pinnedCallPeers' | 'favouriteCallPeers' | 'emergencyContacts'>
+  Pick<User, 'username' | 'profilePictureUrl' | 'language' | 'translationLanguage' | 'autoTranslate' | 'readReceipts' | 'readAloudVoice' | 'promoPushes' | 'pinnedChats' | 'favouriteChats' | 'archivedChats' | 'groupAdds' | 'tapDiscoverable' | 'pinnedCallPeers' | 'favouriteCallPeers' | 'emergencyContacts'>
 > & { handle?: string };
 
 export const api = {

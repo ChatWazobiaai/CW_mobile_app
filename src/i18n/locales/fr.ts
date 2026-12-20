@@ -461,6 +461,11 @@ export const fr: Translations = {
     closeMenu: 'Fermer les actions rapides',
   },
   tapConnect: {
+    discoverable: "Me laisser trouver à proximité",
+    discoverableHint: "Appli ouverte, les personnes sur le même Wi‑Fi voient votre nom et photo dans TapConnect. Rien n'est partagé sans votre accord.",
+    passivePrompt: "Cette personne est près de vous. Rien n'est partagé sans votre accord.",
+    seeRequest: "Voir la demande",
+    notNow: "Plus tard",
     nearby: "Trouvez des gens près de vous",
     open: "Ouvrir",
     title: "TapConnect",

@@ -461,6 +461,11 @@ export const ig: Translations = {
     closeMenu: "Mechie omume ngwa ngwa",
   },
   tapConnect: {
+    discoverable: "Hapụ ka ndị nọ nso hụ m",
+    discoverableHint: "Mgbe ngwa ahụ mepere, ndị nọ na otu Wi‑Fi ahụ nwere ike ịhụ aha na foto gị na TapConnect. Ọ dịghị ihe a ga-ekerịta ma ọ bụrụ na ị nabataghị.",
+    passivePrompt: "Ha nọ gị nso. Ọ dịghị ihe a ga-ekerịta ma ọ bụrụ na ị nabataghị.",
+    seeRequest: "Hụ arịrịọ",
+    notNow: "Ọ bụghị ugbu a",
     nearby: "Chọta ndị nọ gị nso",
     open: "Mepee",
     title: "TapConnect",

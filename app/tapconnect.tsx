@@ -5,8 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Avatar, BoldText, Button, MediumText, RegularText, Screen, ScreenHeader } from '@/components/ui';
+import { useReduceMotion } from '@/components/home/motion';
 import { useToast } from '@/providers/ToastProvider';
 import { getSocket, withAck } from '@/services/socket';
+import { takeWaitingTap } from '@/services/tapIncoming';
 import { toApiError } from '@/services/api';
 import { useAppDispatch } from '@/store/hooks';
 import { openConversation } from '@/store/slices/conversationsSlice';
@@ -30,12 +32,14 @@ export default function TapConnectScreen() {
   const router = useRouter();
   const toast = useToast();
   const dispatch = useAppDispatch();
-  const [step, setStep] = useState<Step>('intro');
+  // A request that came in elsewhere in the app opens straight on it.
+  const [first] = useState(() => takeWaitingTap());
+  const [step, setStep] = useState<Step>(first ? 'incoming' : 'intro');
   // Every detail is shared; screen 2 only shows what goes across.
   const fields = FIELDS;
   const [people, setPeople] = useState<TapPerson[]>([]);
   const [target, setTarget] = useState<TapPerson | null>(null);
-  const [incoming, setIncoming] = useState<TapRequest | null>(null);
+  const [incoming, setIncoming] = useState<TapRequest | null>(first);
   const [card, setCard] = useState<TapCard | null>(null);
   const [busy, setBusy] = useState(false);
   const requestRef = useRef<string | null>(null);
@@ -170,17 +174,17 @@ export default function TapConnectScreen() {
     <Screen>
       <ScreenHeader
         title={t('tapConnect.title')}
+        titleSize={18}
         onBack={back}
         right={
-          <View style={styles.stepPill}>
-            <MediumText fontSize={12} color={GLOW}>
-              {t('tapConnect.step', { n: STEP_NUMBER[step] })}
-            </MediumText>
-          </View>
+          <MediumText fontSize={13} color={GLOW}>
+            {t('tapConnect.step', { n: STEP_NUMBER[step] })}
+          </MediumText>
         }
       />
-      <StepBar current={STEP_NUMBER[step]} />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        {/* Each step slides in fresh: keyed by step, so it re-enters when the step changes. */}
+        <StepIn key={step}>
         {step === 'intro' ? (
           <>
             <Heading title={t('tapConnect.introTitle')} body={t('tapConnect.introBody')} />
@@ -200,10 +204,11 @@ export default function TapConnectScreen() {
         {step === 'choose' ? (
           <>
             <Heading title={t('tapConnect.chooseTitle')} body={t('tapConnect.chooseBody')} />
-            {FIELDS.map((field) => {
+            {FIELDS.map((field, index) => {
               const Icon = FIELD_ICON[field];
               return (
-                <View key={field} accessible accessibilityLabel={t(`tapConnect.field${FIELD_KEY[field]}`)} style={styles.option}>
+                <Rise key={field} delay={120 + index * 70}>
+                <View accessible accessibilityLabel={t(`tapConnect.field${FIELD_KEY[field]}`)} style={styles.option}>
                   <Icon size={24} color={GLOW} />
                   <View style={styles.optionText}>
                     <BoldText fontSize={16}>{t(`tapConnect.field${FIELD_KEY[field]}`)}</BoldText>
@@ -215,6 +220,7 @@ export default function TapConnectScreen() {
                     <Check size={16} color={colors.black} strokeWidth={3} />
                   </View>
                 </View>
+                </Rise>
               );
             })}
             <Note body={t('tapConnect.chooseNote')} />
@@ -254,9 +260,9 @@ export default function TapConnectScreen() {
               </View>
             ) : (
               <View style={styles.people}>
-                {people.map((person) => (
+                {people.map((person, index) => (
+                  <Rise key={person.userId} delay={index * 60} pop>
                   <Pressable
-                    key={person.userId}
                     accessibilityRole="button"
                     accessibilityLabel={person.name}
                     onPress={() => {
@@ -270,6 +276,7 @@ export default function TapConnectScreen() {
                       {person.name}
                     </MediumText>
                   </Pressable>
+                  </Rise>
                 ))}
               </View>
             )}
@@ -331,6 +338,7 @@ export default function TapConnectScreen() {
             </View>
           </>
         ) : null}
+        </StepIn>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -369,6 +377,39 @@ export default function TapConnectScreen() {
       </View>
     </Screen>
   );
+}
+
+/** A step's content fading and sliding up into place. */
+function StepIn({ children }: { children: ReactNode }) {
+  const reduce = useReduceMotion();
+  const enter = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduce) return;
+    Animated.timing(enter, { toValue: 1, duration: 360, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [enter, reduce]);
+  return (
+    <Animated.View style={[styles.stepIn, { opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** One item arriving a little after the one before it; `pop` scales up instead of sliding. */
+function Rise({ children, delay = 0, pop = false }: { children: ReactNode; delay?: number; pop?: boolean }) {
+  const reduce = useReduceMotion();
+  const enter = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduce) return;
+    const animation = pop
+      ? Animated.spring(enter, { toValue: 1, delay, friction: 6, tension: 120, useNativeDriver: true })
+      : Animated.timing(enter, { toValue: 1, delay, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [delay, enter, pop, reduce]);
+  const transform = pop
+    ? [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }]
+    : [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }];
+  return <Animated.View style={{ opacity: enter, transform }}>{children}</Animated.View>;
 }
 
 /** Screen 6's mark: a green disc springs in, a ring bursts out, then the check pops and the glow breathes. */
@@ -435,32 +476,11 @@ function SearchTimer() {
   );
 }
 
-/** Six short bars under the header: done steps green, the current one growing in. */
-function StepBar({ current }: { current: number }) {
-  const fill = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    fill.setValue(0);
-    Animated.timing(fill, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [current, fill]);
-  return (
-    <View style={styles.stepBar} accessible={false}>
-      {[1, 2, 3, 4, 5, 6].map((n) => (
-        <View key={n} style={styles.stepTrack}>
-          {n < current ? <View style={styles.stepFill} /> : null}
-          {n === current ? <Animated.View style={[styles.stepFill, { transform: [{ scaleX: fill }], transformOrigin: 'left' }]} /> : null}
-        </View>
-      ))}
-    </View>
-  );
-}
-
 function Heading({ title, body }: { title: string; body: string }) {
   return (
     <View style={styles.heading}>
-      <BoldText fontSize={26} center>
-        {title}
-      </BoldText>
-      <RegularText fontSize={15} color={colors.gray} center>
+      <BoldText fontSize={26}>{title}</BoldText>
+      <RegularText fontSize={15} color={colors.gray}>
         {body}
       </RegularText>
     </View>
@@ -688,12 +708,9 @@ function Ripples({ size }: { size: number }) {
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
-  heading: { gap: 8, marginTop: 12, alignItems: 'center', paddingHorizontal: 8 },
-  stepPill: { paddingHorizontal: 10, height: 26, borderRadius: 13, justifyContent: 'center', backgroundColor: GLOW_SOFT },
-  stepBar: { flexDirection: 'row', gap: 6, paddingHorizontal: 20, paddingBottom: 4 },
-  stepTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.card, overflow: 'hidden' },
-  stepFill: { position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, borderRadius: 2, backgroundColor: GLOW },
+  body: { paddingHorizontal: 20, paddingBottom: 24 },
+  stepIn: { gap: 16 },
+  heading: { gap: 8, marginTop: 8 },
   center: { textAlign: 'center' },
   looking: { alignItems: 'center', gap: 6 },
   timer: { fontVariant: ['tabular-nums'] },
@@ -704,13 +721,13 @@ const styles = StyleSheet.create({
   tiltRight: { transform: [{ rotate: '12deg' }] },
   signal: { transform: [{ rotate: '90deg' }] },
   radarCore: { width: 84, height: 84, borderRadius: 42, borderWidth: 2, borderColor: GLOW, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.black },
-  note: { backgroundColor: colors.surfaceAlt, borderRadius: radius.xl, padding: 18, gap: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surfaceAlt, borderRadius: radius.xl, padding: 16, borderWidth: 1, borderColor: '#25C26E33' },
+  note: { backgroundColor: colors.surfaceAlt, borderRadius: radius.lg, padding: 16, gap: 8 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surfaceAlt, borderRadius: radius.lg, padding: 16 },
   optionText: { flex: 1, gap: 2 },
   box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: colors.gray, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.white, borderColor: colors.white },
   people: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 18 },
-  person: { width: 92, alignItems: 'center', gap: 8, paddingVertical: 10, borderRadius: radius.lg, backgroundColor: colors.surfaceAlt },
+  person: { width: 84, alignItems: 'center', gap: 6 },
   personCard: { backgroundColor: colors.surfaceAlt, borderRadius: radius.xl, padding: 16, gap: 14, overflow: 'hidden' },
   photo: { backgroundColor: colors.surfaceRaised, borderWidth: 2, borderColor: colors.white, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   personRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -730,6 +747,6 @@ const styles = StyleSheet.create({
   doneBurst: { position: 'absolute', width: 88, height: 88, borderRadius: 44, borderWidth: 3, borderColor: GLOW },
   doneDisc: { width: 88, height: 88, borderRadius: 44, backgroundColor: GLOW, alignItems: 'center', justifyContent: 'center' },
   doneCard: { backgroundColor: colors.surfaceAlt, borderRadius: radius.xl, padding: 20, gap: 14, alignItems: 'center', overflow: 'hidden', marginHorizontal: 20 },
-  footer: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  footer: { paddingHorizontal: 20, paddingBottom: 12, gap: 10 },
   acceptGreen: { backgroundColor: GLOW },
 });

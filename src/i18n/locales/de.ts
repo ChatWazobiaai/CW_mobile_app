@@ -461,6 +461,11 @@ export const de: Translations = {
     closeMenu: 'Schnellaktionen schließen',
   },
   tapConnect: {
+    discoverable: "Von Leuten in der Nähe gefunden werden",
+    discoverableHint: "Bei geöffneter App sehen Leute im selben WLAN deinen Namen und dein Foto in TapConnect. Geteilt wird nur, wenn du annimmst.",
+    passivePrompt: "Diese Person ist in deiner Nähe. Geteilt wird nur, wenn du annimmst.",
+    seeRequest: "Anfrage ansehen",
+    notNow: "Nicht jetzt",
     nearby: "Leute in deiner Nähe",
     open: "Öffnen",
     title: "TapConnect",

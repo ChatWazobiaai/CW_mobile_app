@@ -459,6 +459,11 @@ export const en = {
     closeMenu: 'Close quick actions',
   },
   tapConnect: {
+    discoverable: "Let people nearby find me",
+    discoverableHint: "With the app open, people on the same Wi‑Fi can see your name and photo in TapConnect. Nothing is shared unless you accept.",
+    passivePrompt: "They're near you. Nothing is shared unless you accept.",
+    seeRequest: "See request",
+    notNow: "Not now",
     nearby: "Find people near you",
     open: "Open",
     title: "TapConnect",

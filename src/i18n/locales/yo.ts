@@ -461,6 +461,11 @@ export const yo: Translations = {
     closeMenu: "Pa àwọn iṣẹ́ kíákíá dé",
   },
   tapConnect: {
+    discoverable: "Jẹ́ kí àwọn tó wà nítòsí rí mi",
+    discoverableHint: "Tí ohun èlò bá ṣí, àwọn tó wà lórí Wi‑Fi kan náà lè rí orúkọ àti fọ́tò rẹ nínú TapConnect. Kò sí ohun tí a ó pín láìgbà rẹ.",
+    passivePrompt: "Wọ́n wà nítòsí rẹ. Kò sí ohun tí a ó pín láìgbà rẹ.",
+    seeRequest: "Wo ìbéèrè",
+    notNow: "Kì í ṣe báyìí",
     nearby: "Wá àwọn ènìyàn nítòsí",
     open: "Ṣí i",
     title: "TapConnect",

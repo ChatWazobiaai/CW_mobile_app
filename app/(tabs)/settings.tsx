@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from "@/hooks/useRouter";
-import { ArrowLeftRight, CircleHelp, Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, Volume2, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Siren, Phone, Mail, Megaphone, Gamepad2, UsersRound, ChevronRight } from 'lucide-react-native';
+import { ArrowLeftRight, CircleHelp, Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, Volume2, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Siren, Phone, Mail, Megaphone, Gamepad2, Radar, UsersRound, ChevronRight } from 'lucide-react-native';
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Switch, View, AppState } from 'react-native';
 
@@ -47,6 +47,11 @@ export default function SettingsScreen() {
 
   const toggleAutoTranslate = async (value: boolean) => {
     const result = await dispatch(updateProfile({ autoTranslate: value }));
+    if (updateProfile.rejected.match(result)) toast.showError(result.payload);
+  };
+
+  const toggleTapDiscoverable = async (value: boolean) => {
+    const result = await dispatch(updateProfile({ tapDiscoverable: value }));
     if (updateProfile.rejected.match(result)) toast.showError(result.payload);
   };
 
@@ -308,6 +313,21 @@ export default function SettingsScreen() {
             value={t(`groupInvite.policy.${user?.groupAdds ?? 'everyone'}`)}
             hint={t('groupInvite.whoCanAddHint')}
             onPress={chooseGroupAdds}
+          />
+          <SettingsRow
+            icon={<Radar size={18} color={colors.primary} />}
+            title={t('tapConnect.discoverable')}
+            hint={t('tapConnect.discoverableHint')}
+            right={
+              <Switch
+                value={user?.tapDiscoverable ?? true}
+                onValueChange={toggleTapDiscoverable}
+                trackColor={{ true: colors.switchOn, false: colors.gray65 }}
+                ios_backgroundColor={colors.gray65}
+                thumbColor={colors.pureWhite}
+                accessibilityLabel={t('tapConnect.discoverable')}
+              />
+            }
           />
           <SettingsRow
             icon={<Gamepad2 size={18} color={colors.primary} />}

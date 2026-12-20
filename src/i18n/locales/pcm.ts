@@ -461,6 +461,11 @@ export const pcm: Translations = {
     closeMenu: "Close quick actions",
   },
   tapConnect: {
+    discoverable: "Make people wey dey near find me",
+    discoverableHint: "When the app open, people for the same Wi‑Fi fit see your name and photo for TapConnect. Nothing go share unless you accept.",
+    passivePrompt: "Dem dey near you. Nothing go share unless you accept.",
+    seeRequest: "See request",
+    notNow: "No be now",
     nearby: "Find people wey dey near you",
     open: "Open",
     title: "TapConnect",

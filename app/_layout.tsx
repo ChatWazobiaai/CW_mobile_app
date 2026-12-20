@@ -15,6 +15,7 @@ import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { CallProvider } from '@/providers/CallProvider';
 import { GroupCallProvider } from '@/providers/GroupCallProvider';
 import { DialogProvider } from '@/providers/DialogProvider';
+import { useTapIncoming } from '@/hooks/useTapIncoming';
 import { ScheduleProvider } from '@/providers/ScheduleProvider';
 import { SocketProvider } from '@/providers/SocketProvider';
 import { CreditsProvider } from '@/providers/CreditsProvider';
@@ -80,6 +81,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   useSessionRouting(fontsReady);
   const hasName = useAppSelector((state) => Boolean(state.user.user?.username?.trim()));
   usePushNotifications(fontsReady && status === 'authenticated' && hasName);
+  useTapIncoming(fontsReady && status === 'authenticated' && hasName);
 
   if (!fontsReady) return <View style={{ flex: 1, backgroundColor: colors.black }} />;
 
