@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
-import { Camera, Check, ChevronDown, Copy, Flower2, Glasses, Images, Languages, LoaderCircle, Paperclip, Pause, PencilLine, Plus, Sparkles, Trash2, Volume2 } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { AudioLines, Camera, Check, Copy, Images, Languages, LoaderCircle, MessagesSquare, Paperclip, Pause, PencilLine, Plus, Sparkles, SquarePen, Trash2, Volume2 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,6 +9,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -251,6 +253,7 @@ export default function AssistantScreen() {
   const persona = useSabiPersona();
   const [choosingLanguage, setChoosingLanguage] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [showTopics, setShowTopics] = useState(false);
   const list = useRef<FlatList<AssistantMessage>>(null);
   const keyboardVisible = useKeyboardVisible();
   const pickMedia = usePickMedia();
@@ -267,18 +270,6 @@ export default function AssistantScreen() {
   };
 
   const choosePersona = (next: SabiPersona) => setSabiPersona(next);
-
-  const openPersonaMenu = () => {
-    dialog.show({
-      title: t('assistant.chooseSabi'),
-      message: t('assistant.chooseSabiHint'),
-      actions: [
-        { label: t('assistant.title'), onPress: () => choosePersona('aunty') },
-        { label: t('assistant.uncleTitle'), onPress: () => choosePersona('uncle') },
-        { label: t('common.cancel'), style: 'cancel' },
-      ],
-    });
-  };
 
   const openLanguageMenu = () => {
     dialog.show({
@@ -483,84 +474,111 @@ export default function AssistantScreen() {
   return (
     <Screen edges={['top']}>
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('assistant.chooseSabi')}
-          onPress={openPersonaMenu}
-          style={({ pressed }) => [styles.identity, pressed ? styles.pressed : null]}
-        >
-          <View style={styles.headerOrb}>
-            <SabiOrb source={face} size={30} thinking={thinking} />
-            {/* Each Sabi wears their own mark: Aunty's flower, Uncle's reading glasses. */}
-            <View style={[styles.personaMark, persona === 'uncle' ? styles.personaMarkUncle : null]}>
-              {persona === 'uncle' ? <Glasses size={11} color={colors.pureWhite} /> : <Flower2 size={11} color={colors.black} />}
-            </View>
-          </View>
-          <View style={styles.identityText}>
-            <BoldText fontSize={18} numberOfLines={1}>
-              {persona === 'uncle' ? t('assistant.uncleTitle') : t('assistant.title')}
-            </BoldText>
-            <RegularText fontSize={12} color={colors.gray} numberOfLines={1}>
-              {thinking ? t(persona === 'uncle' ? 'assistant.uncleThinking' : 'assistant.thinking') : t(persona === 'uncle' ? 'assistant.uncleTagline' : 'assistant.auntyTagline')}
-            </RegularText>
-          </View>
-          <ChevronDown size={16} color={colors.gray} />
-        </Pressable>
-        <View style={styles.headerActions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('assistant.replyLanguage')}
-            onPress={openLanguageMenu}
-            style={({ pressed }) => [styles.languageChip, pressed ? styles.pressed : null]}
-          >
-            <Languages size={14} color={colors.white} />
-            <MediumText fontSize={12} color={colors.white} numberOfLines={1} style={styles.languageText}>
-              {replyLanguage ? languageName(replyLanguage) : t('assistant.autoShort')}
-            </MediumText>
-          </Pressable>
-          {messages.length > 0 ? (
-            <IconButton label={t('assistant.clear')} onPress={confirmClear} size={40}>
-              <Trash2 size={18} color={colors.white} />
-            </IconButton>
-          ) : null}
+        <IconButton label={t('assistant.topics')} onPress={() => setShowTopics(true)} size={42}>
+          <MessagesSquare size={19} color={colors.white} />
+        </IconButton>
+        {/* Who answers: switch here, any time between questions. */}
+        <View style={styles.personaSwitch} accessibilityRole="tablist">
+          {(['aunty', 'uncle'] as const).map((option) => {
+            const on = persona === option;
+            return (
+              <Pressable
+                key={option}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => choosePersona(option)}
+                style={({ pressed }) => [styles.personaOption, on ? styles.personaOn : null, pressed ? styles.pressed : null]}
+              >
+                <Image source={option === 'uncle' ? uncleAvatar : avatar} style={styles.personaFace} />
+                <MediumText fontSize={13} color={on ? colors.black : colors.white} numberOfLines={1}>
+                  {option === 'uncle' ? t('assistant.uncleShort') : t('assistant.auntyShort')}
+                </MediumText>
+              </Pressable>
+            );
+          })}
         </View>
+        <IconButton label={t('assistant.newTopic')} onPress={() => void newTopic()} size={42}>
+          <SquarePen size={18} color={colors.white} />
+        </IconButton>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.topicsBar}
-        contentContainerStyle={styles.topics}
-      >
-        {threads.map((thread) => {
-          const active = thread._id === activeId;
-          return (
-            <Pressable
-              key={thread._id}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              accessibilityHint={t('assistant.topicHint')}
-              onPress={() => !active && void openThread(thread._id)}
-              onLongPress={() => topicMenu(thread)}
-              delayLongPress={350}
-              style={({ pressed }) => [styles.topic, active ? styles.topicActive : null, pressed ? styles.pressed : null]}
-            >
-              <MediumText fontSize={13} color={active ? colors.black : colors.white} numberOfLines={1}>
-                {thread.title || t('assistant.newTopic')}
-              </MediumText>
-              {thinkingIn === thread._id && !active ? <View style={styles.topicDot} /> : null}
-            </Pressable>
-          );
-        })}
+      {/* What Sabi is up to, and the topic you are in. */}
+      <View style={styles.subhead}>
+        <View style={[styles.statusDot, thinking ? styles.statusDotBusy : null]} />
+        <RegularText fontSize={12} color={colors.gray} numberOfLines={1} style={styles.flex}>
+          {thinking
+            ? t(persona === 'uncle' ? 'assistant.uncleThinking' : 'assistant.thinking')
+            : threads.find((thread) => thread._id === activeId)?.title || t(persona === 'uncle' ? 'assistant.uncleTagline' : 'assistant.auntyTagline')}
+        </RegularText>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('assistant.newTopic')}
-          onPress={() => void newTopic()}
-          style={({ pressed }) => [styles.topicAdd, pressed ? styles.pressed : null]}
+          accessibilityLabel={t('assistant.replyLanguage')}
+          onPress={openLanguageMenu}
+          hitSlop={6}
+          style={({ pressed }) => [styles.languageChip, pressed ? styles.pressed : null]}
         >
-          <Plus size={16} color={colors.white} />
+          <Languages size={13} color={colors.white} />
+          <MediumText fontSize={12} color={colors.white} numberOfLines={1} style={styles.languageText}>
+            {replyLanguage ? languageName(replyLanguage) : t('assistant.autoShort')}
+          </MediumText>
         </Pressable>
-      </ScrollView>
+        {messages.length > 0 ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('assistant.clear')} onPress={confirmClear} hitSlop={8} style={styles.clear}>
+            <Trash2 size={15} color={colors.gray} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      <Modal visible={showTopics} transparent animationType="fade" onRequestClose={() => setShowTopics(false)}>
+        <Pressable style={styles.sheetBackdrop} onPress={() => setShowTopics(false)} accessibilityLabel={t('common.close')} />
+        <View style={styles.sheet}>
+          <View style={styles.sheetHead}>
+            <BoldText fontSize={18}>{t('assistant.topics')}</BoldText>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setShowTopics(false);
+                void newTopic();
+              }}
+              style={({ pressed }) => [styles.sheetNew, pressed ? styles.pressed : null]}
+            >
+              <Plus size={15} color={colors.black} />
+              <MediumText fontSize={13} color={colors.black}>
+                {t('assistant.newTopic')}
+              </MediumText>
+            </Pressable>
+          </View>
+          <ScrollView style={styles.sheetList} contentContainerStyle={styles.sheetListInner}>
+            {threads.map((thread) => {
+              const active = thread._id === activeId;
+              return (
+                <Pressable
+                  key={thread._id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityHint={t('assistant.topicHint')}
+                  onPress={() => {
+                    setShowTopics(false);
+                    if (!active) void openThread(thread._id);
+                  }}
+                  onLongPress={() => {
+                    setShowTopics(false);
+                    topicMenu(thread);
+                  }}
+                  delayLongPress={350}
+                  style={({ pressed }) => [styles.sheetRow, active ? styles.sheetRowOn : null, pressed ? styles.pressed : null]}
+                >
+                  <MessagesSquare size={16} color={active ? colors.black : colors.gray} />
+                  <MediumText fontSize={15} color={active ? colors.black : colors.white} numberOfLines={1} style={styles.flex}>
+                    {thread.title || t('assistant.newTopic')}
+                  </MediumText>
+                  {thinkingIn === thread._id ? <View style={styles.topicDot} /> : null}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </Modal>
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -583,32 +601,22 @@ export default function AssistantScreen() {
             ListEmptyComponent={
               <View style={styles.empty}>
                 <SabiOrb source={face} size={92} thinking={thinking} />
-                {/* Pick who you talk to, right where the conversation starts. */}
-                <View style={styles.personaSwitch} accessibilityRole="tablist">
-                  {(['aunty', 'uncle'] as const).map((option) => {
-                    const on = persona === option;
-                    return (
-                      <Pressable
-                        key={option}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: on }}
-                        onPress={() => choosePersona(option)}
-                        style={({ pressed }) => [styles.personaOption, on ? styles.personaOn : null, pressed ? styles.pressed : null]}
-                      >
-                        <Image source={option === 'uncle' ? uncleAvatar : avatar} style={styles.personaFace} />
-                        <MediumText fontSize={13} color={on ? colors.black : colors.white} numberOfLines={1}>
-                          {option === 'uncle' ? t('assistant.uncleTitle') : t('assistant.title')}
-                        </MediumText>
-                      </Pressable>
-                    );
-                  })}
-                </View>
                 <BoldText fontSize={22} center>
                   {t(persona === 'uncle' ? 'assistant.uncleEmptyTitle' : 'assistant.emptyTitle')}
                 </BoldText>
                 <RegularText fontSize={14} color={colors.gray} center style={styles.emptyBody}>
                   {t('assistant.emptyBody')}
                 </RegularText>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push({ pathname: '/sabi-talk', params: activeId ? { threadId: activeId } : {} })}
+                  style={({ pressed }) => [styles.talkCard, pressed ? styles.pressed : null]}
+                >
+                  <AudioLines size={18} color={colors.black} />
+                  <BoldText fontSize={14} color={colors.black}>
+                    {t('assistant.talkWith', { name })}
+                  </BoldText>
+                </Pressable>
                 <View style={styles.suggestions}>
                   {suggestions.map((suggestion) => (
                     <Pressable
@@ -710,6 +718,18 @@ export default function AssistantScreen() {
             placeholder={t(persona === 'uncle' ? 'assistant.unclePlaceholder' : 'assistant.placeholder')}
             sendLabel={t('common.send')}
             busy={thinking}
+            idleAction={
+              picked.length === 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('assistant.talk')}
+                  onPress={() => router.push({ pathname: '/sabi-talk', params: activeId ? { threadId: activeId } : {} })}
+                  style={({ pressed }) => [styles.talk, pressed ? styles.pressed : null]}
+                >
+                  <AudioLines size={22} color={colors.black} />
+                </Pressable>
+              ) : undefined
+            }
             left={
               <Pressable
                 accessibilityRole="button"
@@ -738,7 +758,21 @@ export default function AssistantScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 10, paddingBottom: 6 },
+  subhead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  statusDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#25C26E' },
+  statusDotBusy: { backgroundColor: colors.pureWhite },
+  clear: { padding: 4 },
+  talk: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center' },
+  talkCard: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: colors.pureWhite, marginTop: 6 },
+  sheetBackdrop: { flex: 1, backgroundColor: '#000000AA' },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '70%', backgroundColor: '#141414', borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, paddingTop: 18, paddingBottom: 34, paddingHorizontal: 16, gap: 12 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sheetNew: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: colors.pureWhite },
+  sheetList: { flexGrow: 0 },
+  sheetListInner: { gap: 6 },
+  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 50, paddingHorizontal: 14, borderRadius: radius.lg, backgroundColor: colors.card },
+  sheetRowOn: { backgroundColor: colors.pureWhite },
   identityText: { flexShrink: 1, minWidth: 0 },
   personaMark: { position: 'absolute', right: -3, bottom: -3, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.black },
   personaMarkUncle: { backgroundColor: colors.black, borderColor: colors.pureWhite },
@@ -762,8 +796,8 @@ const styles = StyleSheet.create({
   replyText: { lineHeight: 24 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   action: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
-  personaSwitch: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.pill, backgroundColor: colors.card, marginVertical: 6 },
-  personaOption: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 38, paddingLeft: 4, paddingRight: 14, borderRadius: 19 },
+  personaSwitch: { flexDirection: 'row', gap: 2, padding: 3, borderRadius: radius.pill, backgroundColor: colors.card, flexShrink: 1 },
+  personaOption: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingLeft: 3, paddingRight: 12, borderRadius: 18, flexShrink: 1 },
   personaOn: { backgroundColor: colors.pureWhite },
   personaFace: { width: 30, height: 30, borderRadius: 15 },
   emptyBody: { maxWidth: 320 },
@@ -818,9 +852,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    maxWidth: 130,
-    height: 36,
-    paddingHorizontal: 12,
+    maxWidth: 150,
+    height: 28,
+    paddingHorizontal: 10,
     borderRadius: radius.pill,
     backgroundColor: colors.card,
   },

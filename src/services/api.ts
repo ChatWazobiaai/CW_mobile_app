@@ -411,11 +411,12 @@ export const api = {
       (data) => data.messages,
     ),
   /** `attachments` are upload paths; `replyLanguage` null lets Aunty Sabi follow the user's language. */
-  askAssistant: (threadId: string, message: string, attachments: string[], replyLanguage: string | null, persona: SabiPersona) =>
+  /** `voice` is the upload path of a spoken question, from the talk screen. */
+  askAssistant: (threadId: string, message: string, attachments: string[], replyLanguage: string | null, persona: SabiPersona, voice?: string) =>
     request<{ messages: AssistantMessage[]; thread: AssistantThread }>({
       method: 'POST',
       url: '/api/ai/assistant',
-      data: { threadId, message, attachments, replyLanguage, persona },
+      data: { threadId, message, attachments, replyLanguage, persona, ...(voice ? { voice } : {}) },
       // Web searches and video analysis can take a while.
       timeout: 180_000,
     }),

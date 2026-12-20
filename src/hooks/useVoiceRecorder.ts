@@ -68,14 +68,15 @@ export function useVoiceRecorder(): VoiceRecorder {
 
   const stop = useCallback(async (): Promise<string | null> => {
     setRecording(false);
+    // The native recorder may already be released (the screen closed): then there is nothing to stop or keep.
     try {
       await recorder.stop();
+      return recorder.uri ?? null;
     } catch {
       return null;
     } finally {
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
     }
-    return recorder.uri ?? null;
   }, [recorder]);
 
   const finish = useCallback<VoiceRecorder['finish']>(async () => {
