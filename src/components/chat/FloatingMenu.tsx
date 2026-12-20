@@ -70,19 +70,29 @@ const MARGIN = 12;
 const SPAN = 150;
 /** Degrees left empty between neighbouring petals. */
 const PETAL_GAP = 4;
-/** The offset that puts the button just past a side edge, out of sight. */
+/** A saved spot as an offset from the bottom-right corner, inside this area. */
+function offsetFor(spot: FloatingSpot, bounds: { width: number; height: number } | undefined, diameter: number): { x: number; y: number } {
+  if (!bounds) return { x: 0, y: 0 };
+  return {
+    x: -spot.fx * Math.max(0, bounds.width - diameter - MARGIN * 2),
+    y: -spot.fy * Math.max(0, bounds.height - diameter - MARGIN * 2),
+  };
+}
+
+/** Share of the button that stays on screen when tucked into a side. */
+const TUCK_SHOWN = 1 / 3;
+
+/** The offset that tucks two thirds of the button into a side edge, one third still showing. */
 function hiddenX(side: 'left' | 'right', width: number, diameter: number): number {
-  return side === 'right' ? MARGIN + diameter + 4 : -(width - MARGIN + 4);
+  const showing = diameter * TUCK_SHOWN;
+  return side === 'right' ? MARGIN + diameter - showing : -(width - MARGIN - showing);
 }
 
 /** Finger travel below this is a tap; anything more is a drag. */
 const TAP_SLOP = 6;
 /** Pushed this far past a side edge (as a share of the button), it tucks away into that side. */
 const TUCK_PAST = 0.4;
-/** The line left on the edge when tucked: its touch area and the drawn line. */
-const HANDLE_TOUCH = 28;
-const HANDLE_LINE = 5;
-const HANDLE_LENGTH = 56;
+
 
 export function floatingMenuDiameter(size: number): number {
   return 56 + Math.min(5, Math.max(0, size)) * 6;
@@ -254,14 +264,19 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
   const [open, setOpen] = useState(false);
   /** True while the fan is on screen, including its closing animation. */
   const [shown, setShown] = useState(!bounds);
-  /** Offset from the resting place in the bottom-right corner; zero or negative. */
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const position = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   /** Where it rests as a share of the free space (see floatingSpot), saved for every chat. */
   const saved = useRef<FloatingSpot>((spotKey && knownSpot(spotKey)) || { fx: 0, fy: 0, tucked: null });
-  /** Hidden into a side, leaving a line there to tap. */
+  /** Offset from the resting place in the bottom-right corner; zero or negative. Starts at the saved spot. */
+  const [offset, setOffset] = useState(() => offsetFor(saved.current, bounds, diameter));
+  const position = useRef(
+    new Animated.ValueXY(
+      saved.current.tucked && bounds ? { x: hiddenX(saved.current.tucked, bounds.width, diameter), y: offsetFor(saved.current, bounds, diameter).y } : offsetFor(saved.current, bounds, diameter),
+    ),
+  ).current;
+  /** Two thirds tucked into a side; tapping what shows brings it all back out. */
   const [tucked, setTucked] = useState<'left' | 'right' | null>(saved.current.tucked);
-  const lineIn = useRef(new Animated.Value(saved.current.tucked ? 1 : 0)).current;
+  const tuckedRef = useRef(tucked);
+  tuckedRef.current = tucked;
   const moved = useRef(false);
   const progress = useRef(items.map(() => new Animated.Value(bounds ? 0 : 1))).current;
   // Buttons can be added later (a call's Add person); each new one needs its own animation, shown as the
@@ -322,13 +337,12 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
       if (!alive || !stored || moved.current) return;
       saved.current = stored;
       setTucked(stored.tucked);
-      lineIn.setValue(stored.tucked ? 1 : 0);
       setSpotLoaded((n) => n + 1);
     });
     return () => {
       alive = false;
     };
-  }, [lineIn, spotKey]);
+  }, [spotKey]);
   useEffect(() => {
     if (!width || !height) return;
     const x = -saved.current.fx * Math.max(0, width - diameter - MARGIN * 2);
@@ -347,31 +361,28 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
   const rememberRef = useRef(remember);
   rememberRef.current = remember;
 
-  /** Slides the button out of sight into a side and shows the line there. */
+  /** Slides two thirds of the button into a side, the rest still showing. */
   const tuck = (side: 'left' | 'right', y: number) => {
     const { width: w, diameter: d } = latest.current;
     setOpen(false);
     setOffset((current) => ({ x: side === 'right' ? 0 : -Math.max(0, w - d - MARGIN * 2), y: current.y === y ? current.y : y }));
     rememberRef.current(side === 'right' ? 0 : -Math.max(0, w - d - MARGIN * 2), y, side);
     setTucked(side);
-    Animated.parallel([
-      Animated.timing(position, { toValue: { x: hiddenX(side, w, d), y }, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(lineIn, { toValue: 1, duration: 260, delay: 120, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-    ]).start();
+    Animated.spring(position, { toValue: { x: hiddenX(side, w, d), y }, useNativeDriver: true, stiffness: 260, damping: 24 }).start();
   };
   const tuckRef = useRef(tuck);
   tuckRef.current = tuck;
 
-  /** Tapping the line: the button springs back out to the edge it was tucked into. */
+  /** Tapping the part that shows: the whole button springs back out at that edge. */
   const untuck = () => {
-    if (!tucked) return;
-    remember(offset.x, offset.y, null);
+    if (!tuckedRef.current) return;
+    const { offset: at } = latest.current;
+    rememberRef.current(at.x, at.y, null);
     setTucked(null);
-    Animated.parallel([
-      Animated.timing(lineIn, { toValue: 0, duration: 140, useNativeDriver: true }),
-      Animated.spring(position, { toValue: offset, useNativeDriver: true, stiffness: 240, damping: 18 }),
-    ]).start();
+    Animated.spring(position, { toValue: at, useNativeDriver: true, stiffness: 240, damping: 16 }).start();
   };
+  const untuckRef = useRef(untuck);
+  untuckRef.current = untuck;
 
   // While open the button may sit nudged in from the edges so the whole fan fits around it.
   const fabLeftNow = width - MARGIN - diameter + offset.x;
@@ -380,8 +391,15 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
   const shiftX = openSpot.x - (fabLeftNow + diameter / 2);
   const shiftY = openSpot.y - (fabTopNow + diameter / 2);
 
+  const firstDraw = useRef(true);
   useEffect(() => {
     if (!bounds) return;
+    // Not on the first draw: the button is already at its saved spot, and this would pull it away.
+    if (firstDraw.current) {
+      firstDraw.current = false;
+      return;
+    }
+    if (tucked) return;
     const target = open ? { x: offset.x + shiftX, y: offset.y + shiftY } : offset;
     Animated.spring(position, { toValue: target, useNativeDriver: true, stiffness: 260, damping: 22 }).start();
     // Only opening and closing move the button; dragging moves it on its own.
@@ -417,7 +435,7 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
         onMoveShouldSetPanResponder: () => true,
         onPanResponderTerminationRequest: () => !hold.current.active,
         onPanResponderGrant: () => {
-          if (!holdHandlers.current.onHoldStart) return;
+          if (!holdHandlers.current.onHoldStart || tuckedRef.current) return;
           hold.current.timer = setTimeout(() => {
             hold.current.timer = null;
             hold.current.active = true;
@@ -441,7 +459,8 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
           hold.current.timer = null;
           setOpen(false);
           const start = latest.current.offset;
-          position.setValue({ x: start.x + gesture.dx, y: start.y + gesture.dy });
+          const fromX = tuckedRef.current ? hiddenX(tuckedRef.current, latest.current.width, latest.current.diameter) : start.x;
+          position.setValue({ x: fromX + gesture.dx, y: start.y + gesture.dy });
         },
         onPanResponderRelease: (_, gesture) => {
           if (hold.current.locked) {
@@ -451,13 +470,16 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
           if (endHoldRef.current(false)) return;
           const { offset: start, width: w, height: h, diameter: d } = latest.current;
           if (Math.abs(gesture.dx) <= TAP_SLOP && Math.abs(gesture.dy) <= TAP_SLOP) {
+            if (tuckedRef.current) return untuckRef.current();
             // The open/close effect moves the button to where the fan fits, and back.
             setOpen((value) => !value);
             return;
           }
           moved.current = true;
           const minX = -Math.max(0, w - d - MARGIN * 2);
-          const rawX = start.x + gesture.dx;
+          const fromX = tuckedRef.current ? hiddenX(tuckedRef.current, w, d) : start.x;
+          const rawX = fromX + gesture.dx;
+          if (tuckedRef.current) setTucked(null);
           const y = clamp(start.y + gesture.dy, -Math.max(0, h - d - MARGIN * 2), 0);
           // Pushed past a side: it tucks into that side, leaving a line to bring it back.
           if (rawX > d * TUCK_PAST) return tuckRef.current('right', y);
@@ -534,39 +556,13 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
           </Pressable>
         </Animated.View>
       ) : null}
-      {tucked ? (
-        <Animated.View
-          style={[
-            styles.handle,
-            tucked === 'right' ? { right: 0 } : { left: 0 },
-            {
-              top: clamp(fabTop + diameter / 2 - HANDLE_LENGTH / 2, 0, Math.max(0, height - HANDLE_LENGTH)),
-              opacity: lineIn,
-              transform: [{ translateX: lineIn.interpolate({ inputRange: [0, 1], outputRange: [tucked === 'right' ? HANDLE_TOUCH : -HANDLE_TOUCH, 0] }) }],
-            },
-          ]}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={labels.open}
-            hitSlop={{ top: 12, bottom: 12, left: 10, right: 10 }}
-            onPress={untuck}
-            style={[styles.handleTouch, tucked === 'right' ? styles.handleRight : styles.handleLeft]}
-          >
-            <View style={styles.handleLine} />
-          </Pressable>
-        </Animated.View>
-      ) : null}
       <Animated.View
         {...responder.panHandlers}
-        pointerEvents={tucked ? 'none' : 'auto'}
-        accessible={!tucked}
-        accessibilityElementsHidden={!!tucked}
-        importantForAccessibility={tucked ? 'no-hide-descendants' : 'auto'}
+        accessible
         accessibilityRole="button"
         accessibilityLabel={open ? labels.close : labels.open}
         accessibilityState={{ expanded: open }}
-        onAccessibilityTap={() => setOpen((value) => !value)}
+        onAccessibilityTap={() => (tucked ? untuck() : setOpen((value) => !value))}
         style={[styles.floating, { transform: [...position.getTranslateTransform(), { scale: holdScale }] }]}
       >
         <Fab diameter={diameter} icon={icon} />
@@ -577,11 +573,6 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
 
 const styles = StyleSheet.create({
   floating: { position: 'absolute', right: MARGIN, bottom: MARGIN },
-  handle: { position: 'absolute', width: HANDLE_TOUCH, height: HANDLE_LENGTH },
-  handleTouch: { flex: 1, justifyContent: 'center' },
-  handleRight: { alignItems: 'flex-end', paddingRight: 3 },
-  handleLeft: { alignItems: 'flex-start', paddingLeft: 3 },
-  handleLine: { width: HANDLE_LINE, height: HANDLE_LENGTH, borderRadius: HANDLE_LINE / 2, backgroundColor: colors.gray },
   fab: {
     alignItems: 'center',
     justifyContent: 'center',
