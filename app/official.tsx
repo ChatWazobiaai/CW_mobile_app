@@ -3,7 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { LinkActionsSheet } from '@/components/browser/LinkActionsSheet';
+import { LinkPreviewCard } from '@/components/chat/LinkPreviewCard';
 import { OfficialAvatar, VerifiedCheck } from '@/components/official/OfficialBadge';
+import { useRouter } from '@/hooks/useRouter';
+import { linksIn, openLink, splitLinks } from '@/services/openLink';
 import { BoldText, EmptyState, MediumText, ProgressBar, RegularText, Screen, ScreenHeader } from '@/components/ui';
 import { useDialog } from '@/providers/DialogProvider';
 import { useToast } from '@/providers/ToastProvider';
@@ -27,6 +31,9 @@ export default function OfficialChatScreen() {
   const [messages, setMessages] = useState<OfficialMessage[] | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const router = useRouter();
+  const [linkFor, setLinkFor] = useState<string | null>(null);
+  const open = (url: string) => openLink(router, url);
 
   const load = useCallback(async () => {
     try {
@@ -103,6 +110,12 @@ export default function OfficialChatScreen() {
           <View style={styles.center}>
             <ProgressBar style={styles.loader} accessibilityLabel={t('common.loading')} />
           </View>
+        ) : messages.length === 0 ? (
+          // Not in the flipped list, or it would show upside down.
+          <View style={styles.emptyWrap}>
+            {header}
+            <EmptyState icon={<Megaphone size={28} color={colors.gray} />} title={t('official.empty')} />
+          </View>
         ) : (
           <FlatList
             inverted
@@ -110,37 +123,48 @@ export default function OfficialChatScreen() {
             keyExtractor={(item) => item._id}
             contentContainerStyle={styles.list}
             ListFooterComponent={header}
-            ListEmptyComponent={<EmptyState icon={<Megaphone size={28} color={colors.gray} />} title={t('official.empty')} />}
             renderItem={({ item, index }) => {
               const older = messages[index + 1];
               const newDay = !older || formatDay(older.createdAt) !== formatDay(item.createdAt);
+              const firstLink = linksIn(item.text)[0] ?? null;
               return (
                 <View>
                   {newDay ? (
-                    <MediumText fontSize={12} color={colors.gray} center style={styles.day}>
-                      {formatDay(item.createdAt)}
-                    </MediumText>
+                    <View style={styles.dayPill}>
+                      <MediumText fontSize={12} color={colors.gray}>
+                        {formatDay(item.createdAt)}
+                      </MediumText>
+                    </View>
                   ) : null}
-                  <View style={styles.messageRow}>
-                    <OfficialAvatar size={28} />
-                    <Pressable
-                      onLongPress={isAdmin ? () => remove(item) : undefined}
-                      accessibilityHint={isAdmin ? t('official.deleteHint') : undefined}
-                      style={styles.bubble}
-                    >
-                      <RegularText fontSize={15} selectable>
-                        {item.text}
-                      </RegularText>
-                      <RegularText fontSize={11} color={colors.gray} style={styles.time}>
-                        {formatClock(item.createdAt)}
-                      </RegularText>
-                    </Pressable>
-                    {isAdmin ? (
-                      <Pressable accessibilityRole="button" accessibilityLabel={t('common.delete')} hitSlop={8} onPress={() => remove(item)}>
-                        <Trash2 size={15} color={colors.gray} />
-                      </Pressable>
-                    ) : null}
-                  </View>
+                  <Pressable onLongPress={isAdmin ? () => remove(item) : undefined} accessibilityHint={isAdmin ? t('official.deleteHint') : undefined} style={styles.post}>
+                    <View style={styles.postHead}>
+                      <OfficialAvatar size={34} />
+                      <View style={styles.postName}>
+                        <MediumText fontSize={14}>ChatWazobia AI</MediumText>
+                        <VerifiedCheck size={14} />
+                        <RegularText fontSize={12} color={colors.gray}>
+                          · {formatClock(item.createdAt)}
+                        </RegularText>
+                      </View>
+                      {isAdmin ? (
+                        <Pressable accessibilityRole="button" accessibilityLabel={t('common.delete')} hitSlop={10} onPress={() => remove(item)}>
+                          <Trash2 size={15} color={colors.gray} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                    <RegularText fontSize={15} style={styles.postText} selectable>
+                      {splitLinks(item.text).map((part, partIndex) =>
+                        part.url ? (
+                          <RegularText key={partIndex} fontSize={15} style={styles.link} onPress={() => open(part.url!)} onLongPress={() => setLinkFor(part.url)}>
+                            {part.text}
+                          </RegularText>
+                        ) : (
+                          part.text
+                        ),
+                      )}
+                    </RegularText>
+                    {firstLink ? <LinkPreviewCard url={firstLink} mine onOpen={open} onLongPress={setLinkFor} /> : null}
+                  </Pressable>
                 </View>
               );
             }}
@@ -169,12 +193,14 @@ export default function OfficialChatScreen() {
           </View>
         ) : (
           <View style={styles.readOnly}>
+            <Megaphone size={15} color={colors.gray} />
             <RegularText fontSize={13} color={colors.gray} center>
               {t('official.readOnly')}
             </RegularText>
           </View>
         )}
       </KeyboardAvoidingView>
+      <LinkActionsSheet url={linkFor} onClose={() => setLinkFor(null)} onOpenHere={open} />
     </Screen>
   );
 }
@@ -183,14 +209,17 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loader: { width: 120 },
-  list: { paddingVertical: 12, gap: 10, flexGrow: 1 },
-  intro: { alignItems: 'center', gap: 8, paddingVertical: 24, paddingHorizontal: 24 },
+  emptyWrap: { flex: 1, justifyContent: 'center', gap: 8 },
+  list: { paddingVertical: 12, gap: 12 },
+  intro: { alignItems: 'center', gap: 8, paddingTop: 16, paddingBottom: 20, paddingHorizontal: 24 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  day: { marginVertical: 10 },
-  messageRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  bubble: { maxWidth: '78%', backgroundColor: colors.card, borderRadius: radius.lg, borderBottomLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 10 },
-  time: { alignSelf: 'flex-end', marginTop: 4 },
-  readOnly: { paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  dayPill: { alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: colors.card, marginVertical: 8 },
+  post: { backgroundColor: colors.card, borderRadius: radius.lg, padding: 14, gap: 10 },
+  postHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  postName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  postText: { lineHeight: 22 },
+  link: { textDecorationLine: 'underline' },
+  readOnly: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingVertical: 10 },
   input: { flex: 1, minHeight: 44, maxHeight: 140, borderRadius: 22, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, backgroundColor: colors.card, color: colors.white, fontFamily: fontFamily.regular, fontSize: 15 },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.pureWhite },

@@ -2,9 +2,16 @@ import type { useRouter } from 'expo-router';
 import { Linking } from 'react-native';
 
 import { webViewAvailable } from '@/components/browser/webView';
+import { inAppRouteFor } from '@/utils/appLinks';
 
-/** Web links open inside ChatWazobia; other kinds (mail, phone) go to their apps. */
+/** ChatWazobia links open their screen; other web links open inside ChatWazobia; other kinds (mail, phone) go to their apps. */
 export function openLink(router: ReturnType<typeof useRouter>, url: string, title?: string): void {
+  // Our own links (group invites, chats, profiles) open their screen here, not a web page.
+  const route = inAppRouteFor(url);
+  if (route) {
+    router.push(route as never);
+    return;
+  }
   if (!/^https?:\/\//i.test(url)) {
     void Linking.openURL(url).catch(() => undefined);
     return;
