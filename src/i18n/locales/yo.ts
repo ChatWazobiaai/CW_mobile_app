@@ -192,6 +192,7 @@ export const yo: Translations = {
     comingSubtitle: "Danfo Run, Ludo, Whot, Ayò àti eré ọ̀rọ̀",
   },
   settings: {
+    tileOpen: "Ṣí i",
     editProfile: "Ṣàtúnṣe",
     appLanguageHint: "Èdè ìṣàfilọ́lẹ̀ fúnra rẹ̀. Mẹ́jọ wà nínú rẹ̀; AI ń túmọ̀ àwọn yòókù ní ìgbà àkọ́kọ́, ní ìṣẹ́jú kan tàbí méjì.",
     preparingLanguage: "À ń pèsè ìṣàfilọ́lẹ̀ ní èdè yìí. Ìgbà àkọ́kọ́ ń gba ìṣẹ́jú kan tàbí méjì.",

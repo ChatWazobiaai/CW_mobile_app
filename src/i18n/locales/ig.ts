@@ -192,6 +192,7 @@ export const ig: Translations = {
     comingSubtitle: "Danfo Run, Ludo, Whot, Ayo na egwuregwu okwu",
   },
   settings: {
+    tileOpen: "Mepee",
     editProfile: "Dezie",
     appLanguageHint: "Asụsụ ngwa ahụ. Asatọ dị n'ime ya; AI na-atụgharị ndị ọzọ na nke mbụ, n'ime otu nkeji ma ọ bụ abụọ.",
     preparingLanguage: "A na-akwado ngwa n'asụsụ a. Na nke mbụ ọ na-ewe otu nkeji ma ọ bụ abụọ.",

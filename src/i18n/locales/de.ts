@@ -192,6 +192,7 @@ export const de: Translations = {
     comingSubtitle: "Danfo Run, Ludo, Whot, Ayo und Wortspiele",
   },
   settings: {
+    tileOpen: "Öffnen",
     editProfile: "Bearbeiten",
     appLanguageHint: "Die Sprache der App. Acht sind eingebaut; jede andere wird beim ersten Mal per KI übersetzt, das dauert ein, zwei Minuten.",
     preparingLanguage: "Die App wird in dieser Sprache vorbereitet. Beim ersten Mal dauert das ein, zwei Minuten.",

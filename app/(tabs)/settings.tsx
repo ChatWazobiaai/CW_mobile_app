@@ -161,19 +161,56 @@ export default function SettingsScreen() {
           onPress={() => router.push("/settings/profile")}
           style={({ pressed }) => [styles.profile, pressed ? styles.pressed : null]}
         >
-          <Avatar uri={user?.profilePictureUrl} name={user?.username ?? ""} size={64} />
-          <View style={styles.profileText}>
-            <BoldText fontSize={20} numberOfLines={1}>
-              {user?.username ?? ""}
-            </BoldText>
-            <RegularText fontSize={14} color={colors.gray} numberOfLines={1}>
-              {[user?.handle ? `@${user.handle}` : null, user?.phoneNumber].filter(Boolean).join(" · ")}
-            </RegularText>
+          <View style={styles.avatarRing}>
+            <Avatar uri={user?.profilePictureUrl} name={user?.username ?? ""} size={84} />
           </View>
+          <BoldText fontSize={22} center numberOfLines={1}>
+            {user?.username ?? ""}
+          </BoldText>
+          <RegularText fontSize={14} color={colors.gray} center numberOfLines={1}>
+            {[user?.handle ? `@${user.handle}` : null, user?.phoneNumber].filter(Boolean).join(" · ")}
+          </RegularText>
           <View style={styles.editPill}>
             <MediumText fontSize={13}>{t("settings.editProfile")}</MediumText>
           </View>
         </Pressable>
+
+        {/* Shortcuts people reach for most. */}
+        <View style={styles.tiles}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("emergency.title")} onPress={() => router.push("/emergency")} style={({ pressed }) => [styles.tile, pressed ? styles.pressed : null]}>
+            <View style={styles.tileIcon}>
+              <Siren size={20} color={colors.white} />
+            </View>
+            <MediumText fontSize={13} center numberOfLines={1}>
+              {t("emergency.title")}
+            </MediumText>
+            <RegularText fontSize={11} color={colors.gray} center numberOfLines={1}>
+              {emergencyCount > 0 ? String(emergencyCount) : "—"}
+            </RegularText>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("contacts.title")} onPress={() => router.push("/contacts")} style={({ pressed }) => [styles.tile, pressed ? styles.pressed : null]}>
+            <View style={styles.tileIcon}>
+              <Users size={20} color={colors.white} />
+            </View>
+            <MediumText fontSize={13} center numberOfLines={1}>
+              {t("contacts.title")}
+            </MediumText>
+            <RegularText fontSize={11} color={colors.gray} center numberOfLines={1}>
+              {t("settings.tileOpen")}
+            </RegularText>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("settings.credits")} onPress={() => router.push("/pricing")} style={({ pressed }) => [styles.tile, pressed ? styles.pressed : null]}>
+            <View style={styles.tileIcon}>
+              <Coins size={20} color={colors.white} />
+            </View>
+            <MediumText fontSize={13} center numberOfLines={1}>
+              {t("settings.credits")}
+            </MediumText>
+            <RegularText fontSize={11} color={colors.gray} center numberOfLines={1}>
+              {credits === null ? "—" : credits.balance === null ? t("settings.creditsUnlimited") : String(credits.balance)}
+            </RegularText>
+          </Pressable>
+        </View>
 
         {/* TapConnect stands apart at the top: a dark card with its green radar, so it is easy to find. */}
         <Pressable
@@ -182,6 +219,12 @@ export default function SettingsScreen() {
           onPress={() => router.push("/tapconnect")}
           style={({ pressed }) => [styles.tapCard, pressed ? styles.pressed : null]}
         >
+          {/* Green light spilling from the corner, as on the TapConnect screens. */}
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {[260, 220, 180, 140, 100, 60].map((size) => (
+              <View key={size} style={[styles.glow, { width: size, height: size, borderRadius: size / 2, left: -size / 2, top: -size / 2 }]} />
+            ))}
+          </View>
           <View style={styles.tapText}>
             <View style={styles.tapBadge}>
               <TapDot />
@@ -333,18 +376,6 @@ export default function SettingsScreen() {
 
         <SettingsGroup title={t("settings.creditsGroup")}>
           <SettingsRow
-            icon={<Coins size={18} color={colors.white} />}
-            title={t("settings.credits")}
-            hint={
-              credits === null
-                ? undefined
-                : credits.balance === null
-                  ? t("settings.creditsUnlimited")
-                  : t("settings.creditsLeft", { count: credits.balance })
-            }
-            onPress={() => router.push("/pricing")}
-          />
-          <SettingsRow
             icon={<Coins size={18} color={colors.primary} />}
             title={t('shareCredits.title')}
             hint={t('shareCredits.settingsHint')}
@@ -360,12 +391,6 @@ export default function SettingsScreen() {
 
         <SettingsGroup title={t("settings.peopleGroup")}>
           <SettingsRow
-            icon={<Users size={18} color={colors.white} />}
-            title={t("contacts.title")}
-            hint={t("contacts.settingsHint")}
-            onPress={() => router.push("/contacts")}
-          />
-          <SettingsRow
             icon={<Ban size={18} color={colors.primary} />}
             title={t('block.listTitle')}
             value={blocked.length ? String(blocked.length) : undefined}
@@ -374,13 +399,6 @@ export default function SettingsScreen() {
         </SettingsGroup>
 
         <SettingsGroup title={t("settings.safetyGroup")}>
-          <SettingsRow
-            icon={<Siren size={18} color={colors.primary} />}
-            title={t('emergency.title')}
-            hint={t('emergency.settingsHint')}
-            value={emergencyCount > 0 ? String(emergencyCount) : undefined}
-            onPress={() => router.push('/emergency')}
-          />
           <SettingsRow
             icon={<ShieldAlert size={18} color={colors.primary} />}
             title={t('warnings.title')}
@@ -447,11 +465,15 @@ const TAP_GREEN = '#25C26E';
 const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  content: { paddingTop: 12, paddingBottom: 120, gap: 24 },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.card, borderRadius: radius.lg, padding: 16 },
-  profileText: { flex: 1, gap: 3 },
-  editPill: { paddingHorizontal: 12, height: 32, borderRadius: 16, justifyContent: 'center', backgroundColor: colors.cardStrong },
-  tapCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: '#25C26E40', overflow: 'hidden' },
+  content: { paddingTop: 12, paddingBottom: 120, gap: 22 },
+  profile: { alignItems: 'center', gap: 4, backgroundColor: colors.card, borderRadius: radius.xl, paddingVertical: 22, paddingHorizontal: 16 },
+  avatarRing: { padding: 3, borderRadius: 48, borderWidth: 1, borderColor: colors.border, marginBottom: 8 },
+  editPill: { marginTop: 10, paddingHorizontal: 16, height: 34, borderRadius: 17, justifyContent: 'center', backgroundColor: colors.cardStrong },
+  tiles: { flexDirection: 'row', gap: 10 },
+  tile: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, paddingHorizontal: 6, borderRadius: radius.lg, backgroundColor: colors.card },
+  tileIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardStrong, marginBottom: 2 },
+  tapCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, borderRadius: radius.xl, backgroundColor: colors.card, borderWidth: 1, borderColor: '#25C26E40', overflow: 'hidden' },
+  glow: { position: 'absolute', backgroundColor: TAP_GREEN, opacity: 0.05 },
   tapText: { flex: 1, gap: 6 },
   tapBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, height: 24, borderRadius: 12, backgroundColor: '#25C26E1F' },
   tapButton: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: TAP_GREEN },

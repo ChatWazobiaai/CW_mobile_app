@@ -192,6 +192,7 @@ export const ha: Translations = {
     comingSubtitle: "Danfo Run, Ludo, Whot, Ayo da wasannin kalmomi",
   },
   settings: {
+    tileOpen: "Buɗe",
     editProfile: "Gyara",
     appLanguageHint: "Harshen manhajar kanta. Takwas suna ciki; AI na fassara sauran a karon farko, cikin minti ɗaya ko biyu.",
     preparingLanguage: "Ana shirya manhajar da wannan harshe. A karon farko yana ɗaukar minti ɗaya ko biyu.",

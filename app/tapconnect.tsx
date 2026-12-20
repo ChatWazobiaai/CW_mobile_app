@@ -172,11 +172,14 @@ export default function TapConnectScreen() {
         title={t('tapConnect.title')}
         onBack={back}
         right={
-          <MediumText fontSize={13} color={GLOW}>
-            {t('tapConnect.step', { n: STEP_NUMBER[step] })}
-          </MediumText>
+          <View style={styles.stepPill}>
+            <MediumText fontSize={12} color={GLOW}>
+              {t('tapConnect.step', { n: STEP_NUMBER[step] })}
+            </MediumText>
+          </View>
         }
       />
+      <StepBar current={STEP_NUMBER[step]} />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         {step === 'intro' ? (
           <>
@@ -432,11 +435,32 @@ function SearchTimer() {
   );
 }
 
+/** Six short bars under the header: done steps green, the current one growing in. */
+function StepBar({ current }: { current: number }) {
+  const fill = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    fill.setValue(0);
+    Animated.timing(fill, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [current, fill]);
+  return (
+    <View style={styles.stepBar} accessible={false}>
+      {[1, 2, 3, 4, 5, 6].map((n) => (
+        <View key={n} style={styles.stepTrack}>
+          {n < current ? <View style={styles.stepFill} /> : null}
+          {n === current ? <Animated.View style={[styles.stepFill, { transform: [{ scaleX: fill }], transformOrigin: 'left' }]} /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function Heading({ title, body }: { title: string; body: string }) {
   return (
     <View style={styles.heading}>
-      <BoldText fontSize={26}>{title}</BoldText>
-      <RegularText fontSize={15} color={colors.gray}>
+      <BoldText fontSize={26} center>
+        {title}
+      </BoldText>
+      <RegularText fontSize={15} color={colors.gray} center>
         {body}
       </RegularText>
     </View>
@@ -665,7 +689,11 @@ function Ripples({ size }: { size: number }) {
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
-  heading: { gap: 8, marginTop: 8 },
+  heading: { gap: 8, marginTop: 12, alignItems: 'center', paddingHorizontal: 8 },
+  stepPill: { paddingHorizontal: 10, height: 26, borderRadius: 13, justifyContent: 'center', backgroundColor: GLOW_SOFT },
+  stepBar: { flexDirection: 'row', gap: 6, paddingHorizontal: 20, paddingBottom: 4 },
+  stepTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.card, overflow: 'hidden' },
+  stepFill: { position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, borderRadius: 2, backgroundColor: GLOW },
   center: { textAlign: 'center' },
   looking: { alignItems: 'center', gap: 6 },
   timer: { fontVariant: ['tabular-nums'] },
@@ -676,13 +704,13 @@ const styles = StyleSheet.create({
   tiltRight: { transform: [{ rotate: '12deg' }] },
   signal: { transform: [{ rotate: '90deg' }] },
   radarCore: { width: 84, height: 84, borderRadius: 42, borderWidth: 2, borderColor: GLOW, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.black },
-  note: { backgroundColor: colors.surfaceAlt, borderRadius: radius.lg, padding: 16, gap: 8 },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surfaceAlt, borderRadius: radius.lg, padding: 16 },
+  note: { backgroundColor: colors.surfaceAlt, borderRadius: radius.xl, padding: 18, gap: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surfaceAlt, borderRadius: radius.xl, padding: 16, borderWidth: 1, borderColor: '#25C26E33' },
   optionText: { flex: 1, gap: 2 },
   box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: colors.gray, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.white, borderColor: colors.white },
   people: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 18 },
-  person: { width: 84, alignItems: 'center', gap: 6 },
+  person: { width: 92, alignItems: 'center', gap: 8, paddingVertical: 10, borderRadius: radius.lg, backgroundColor: colors.surfaceAlt },
   personCard: { backgroundColor: colors.surfaceAlt, borderRadius: radius.xl, padding: 16, gap: 14, overflow: 'hidden' },
   photo: { backgroundColor: colors.surfaceRaised, borderWidth: 2, borderColor: colors.white, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   personRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -702,6 +730,6 @@ const styles = StyleSheet.create({
   doneBurst: { position: 'absolute', width: 88, height: 88, borderRadius: 44, borderWidth: 3, borderColor: GLOW },
   doneDisc: { width: 88, height: 88, borderRadius: 44, backgroundColor: GLOW, alignItems: 'center', justifyContent: 'center' },
   doneCard: { backgroundColor: colors.surfaceAlt, borderRadius: radius.xl, padding: 20, gap: 14, alignItems: 'center', overflow: 'hidden', marginHorizontal: 20 },
-  footer: { paddingHorizontal: 20, paddingBottom: 12, gap: 10 },
+  footer: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 12, gap: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   acceptGreen: { backgroundColor: GLOW },
 });
