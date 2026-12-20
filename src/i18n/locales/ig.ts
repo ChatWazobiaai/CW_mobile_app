@@ -358,6 +358,8 @@ export const ig: Translations = {
     unread: "{{count}} a gụbeghị",
   },
   chat: {
+    seeMore: "Hụkwuo",
+    seeLess: "Hụ obere",
     queuedOffline: "Enweghị ịntanetị. Ọ ga-eziga mgbe ị laghachiri n'ịntanetị.",
     youTriedScreenshot: "Ị nwara iwere foto ihuenyo nke mkparịta ụka a.",
     youTriedRecording: "Ị nwara idekọ mkparịta ụka a.",

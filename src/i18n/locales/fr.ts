@@ -358,6 +358,8 @@ export const fr: Translations = {
     unread: '{{count}} non lus',
   },
   chat: {
+    seeMore: "Voir plus",
+    seeLess: "Voir moins",
     queuedOffline: "Pas d'internet. Il partira dès que vous serez reconnecté.",
     youTriedScreenshot: "Vous avez tenté une capture d'écran de cette discussion.",
     youTriedRecording: "Vous avez tenté d'enregistrer cette discussion.",

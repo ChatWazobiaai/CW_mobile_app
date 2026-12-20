@@ -358,6 +358,8 @@ export const pcm: Translations = {
     unread: "{{count}} never read",
   },
   chat: {
+    seeMore: "See more",
+    seeLess: "See less",
     queuedOffline: "No network. E go send when you don come back online.",
     youTriedScreenshot: "You try screenshot this chat.",
     youTriedRecording: "You try record this chat.",

@@ -37,6 +37,7 @@ const stamp = (at: string | number) => (isSameDay(new Date(at).getTime(), Date.n
 
 import { useAppSelector } from '@/store/hooks';
 import { linksIn, splitLinks } from '@/services/openLink';
+import { clipLong } from '@/utils/clipLong';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { formatCoins } from '@/utils/coins';
 import { VoiceNotePlayer } from './VoiceNotePlayer';
@@ -159,6 +160,10 @@ function MessageBubbleBase({
   const transcription = message.transcription;
   const isMedia = (message.type === 'image' || message.type === 'video') && !message.viewOnce;
   const [showTimes, setShowTimes] = useState(false);
+  /** A long message shows its start and a "See more"; tapping it shows the rest. */
+  const [expanded, setExpanded] = useState(false);
+  const long = clipLong(message.text ?? '');
+  const shownText = long && !expanded ? long : (message.text ?? '');
 
   if (message.deleteTrue) return <DeletedRow message={message} mine={mine} onRecall={onRecall} />;
 
@@ -405,7 +410,7 @@ function MessageBubbleBase({
           {message.text && !bigEmoji && !message.credits && !message.profileCard && !message.contactCard ? (
             <BoldText fontSize={15} color={textColor} selectable style={message.type === 'image' ? styles.caption : null}>
               {onOpenLink
-                ? splitLinks(message.text).map((part, index) =>
+                ? splitLinks(shownText).map((part, index) =>
                     part.url ? (
                       <BoldText key={index} fontSize={15} color={textColor} style={styles.link} onPress={() => onOpenLink(part.url!)} onLongPress={onLinkActions ? () => onLinkActions(part.url!) : undefined}>
                         {part.text}
@@ -414,7 +419,12 @@ function MessageBubbleBase({
                       part.text
                     ),
                   )
-                : message.text}
+                : shownText}
+              {long ? (
+                <BoldText fontSize={15} color={mine ? colors.white : colors.gray} onPress={() => setExpanded((value) => !value)} style={styles.seeMore}>
+                  {expanded ? `  ${t('chat.seeLess')}` : `… ${t('chat.seeMore')}`}
+                </BoldText>
+              ) : null}
             </BoldText>
           ) : null}
           {/* Received in two forms at once: the words as sent, and their translation beneath. */}
@@ -680,6 +690,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderTopWidth: 1,
   },
+  seeMore: { textDecorationLine: 'underline' },
   link: { textDecorationLine: 'underline' },
   once: {
     flexDirection: 'row',
