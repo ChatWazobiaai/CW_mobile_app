@@ -17,7 +17,7 @@ import { formatListTime } from '@/utils/time';
 const NONE: string[] = [];
 const NO_ACTIONS: SwipeAction[] = [];
 
-/** Chats moved out of the main list. Swipe right on one to put it back. */
+/** Chats moved out of the main list. Swipe left on one to put it back. */
 export default function ArchivedChatsScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -40,7 +40,7 @@ export default function ArchivedChatsScreen() {
     const id = item.messagesArrayID;
     const actions: SwipeAction[] = [{ key: 'unarchive', label: t('chats.unarchive'), icon: ArchiveRestore, onPress: () => unarchive(item) }];
     return (
-      <SwipeRow left={actions} right={NO_ACTIONS} open={openRow === id ? 'left' : null} onOpenChange={(side) => setOpenRow(side ? id : null)}>
+      <SwipeRow left={NO_ACTIONS} right={actions} open={openRow === id ? 'right' : null} onOpenChange={(side) => setOpenRow(side ? id : null)}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={item.peer.name}

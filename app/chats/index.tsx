@@ -285,15 +285,15 @@ export default function ChatsScreen() {
     const isPinned = pinned.includes(id);
     const isFavourite = favourites.includes(id);
     const muted = isMuted(id);
-    // Swipe right: just Mute and More; everything else is in the More sheet.
-    const leftActions: SwipeAction[] = [
+    // Swipe left: just Mute and More; everything else is in the More sheet.
+    const swipeActions: SwipeAction[] = [
       { key: 'mute', label: t(muted ? 'chats.unmute' : 'chats.mute'), icon: muted ? Bell : BellOff, onPress: () => chooseMute(item) },
       { key: 'more', label: t('chats.more'), icon: Ellipsis, onPress: () => setMoreFor(item) },
     ];
     return (
       <SwipeRow
-        left={leftActions}
-        right={NO_ACTIONS}
+        left={NO_ACTIONS}
+        right={swipeActions}
         open={openRow?.id === id ? openRow.side : null}
         onOpenChange={(side) => setOpenRow(side ? { id, side } : null)}
       >
