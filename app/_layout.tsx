@@ -3,7 +3,7 @@ import { ScreenGuard } from '@/components/ScreenGuard';
 
 import { useFonts } from 'expo-font';
 import { Stack, useSegments } from 'expo-router';
-import { useRouter } from '@/hooks/useRouter';
+import { useNavigationSettled, useRouter } from '@/hooks/useRouter';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -32,6 +32,7 @@ void SplashScreen.preventAutoHideAsync();
 /** Sends the user to the right area whenever the session state changes. */
 function useSessionRouting(ready: boolean): void {
   const router = useRouter();
+  useNavigationSettled();
   const segments: string[] = useSegments();
   const status = useAppSelector((state) => state.user.status);
   const hasName = useAppSelector((state) => Boolean(state.user.user?.username?.trim()));

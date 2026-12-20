@@ -324,8 +324,8 @@ export default function HomeScreen() {
         <Animated.View style={[styles.topBar, rise(welcomeIn!, -18)]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t("settings.profile")}
-            onPress={() => router.push("/settings/profile")}
+            accessibilityLabel={t("settings.title")}
+            onPress={() => router.navigate("/(tabs)/settings")}
             onPressIn={welcomePress.onPressIn}
             onPressOut={welcomePress.onPressOut}
             style={styles.identity}
