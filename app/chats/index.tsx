@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
-import { Ban, Bell, BellOff, EyeOff, Flag, LockKeyhole, MessagesSquare, SquarePen, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, PinOff, Star, StarOff, Trash2, Video } from 'lucide-react-native';
+import { Archive, Bell, BellOff, ChevronRight, Ellipsis, EyeOff, LockKeyhole, MessagesSquare, SquarePen, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, Star, Video } from 'lucide-react-native';
+import { ChatActionsSheet } from '@/components/chat/ChatActionsSheet';
 import { SwipeRow, type SwipeAction } from '@/components/chat/SwipeRow';
 import { callLogTitle, formatCallDuration } from '@/components/chat/CallLogRow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -36,6 +37,7 @@ import { messagePreview } from '@/utils/messages';
 import { formatListTime } from '@/utils/time';
 
 const NONE: string[] = [];
+const NO_ACTIONS: SwipeAction[] = [];
 const NO_MUTES: Record<string, string> = {};
 /** Same limit the server keeps. */
 const MAX_PINNED = 5;
@@ -84,6 +86,9 @@ export default function ChatsScreen() {
   const pinned = useAppSelector((state) => state.user.user?.pinnedChats ?? NONE);
   const favourites = useAppSelector((state) => state.user.user?.favouriteChats ?? NONE);
   const mutedChats = useAppSelector((state) => state.user.user?.mutedChats ?? NO_MUTES);
+  const archived = useAppSelector((state) => state.user.user?.archivedChats ?? NONE);
+  // The chat whose More sheet is open.
+  const [moreFor, setMoreFor] = useState<Conversation | null>(null);
   const [filter, setFilter] = useState<'all' | 'favourites'>('all');
   // One row open at a time: opening another closes the last.
   const [openRow, setOpenRow] = useState<{ id: string; side: 'left' | 'right' } | null>(null);
@@ -94,6 +99,8 @@ export default function ChatsScreen() {
     const needle = fold(query.trim());
     const matching = items.filter(
       (item) =>
+        // Archived chats live on their own screen, but a search still finds them.
+        (!archived.includes(item.messagesArrayID) || Boolean(needle)) &&
         (filter === 'all' || favourites.includes(item.messagesArrayID)) &&
         (!needle || [item.peer.name, item.peer.phoneNumber ?? '', messagePreview(item.lastMessage)].some((field) => fold(field).includes(needle))),
     );
@@ -103,14 +110,14 @@ export default function ChatsScreen() {
     };
     // Typing my secret phrase in the search shows my hidden chats on top.
     return [...hiddenMatches, ...[...matching].sort((a, b) => rank(a) - rank(b))];
-  }, [favourites, filter, hiddenMatches, items, pinned, query]);
+  }, [archived, favourites, filter, hiddenMatches, items, pinned, query]);
 
   const isMuted = (id: string) => {
     const until = mutedChats[id];
     return Boolean(until && new Date(until).getTime() > Date.now());
   };
 
-  const saveLists = (changes: { pinnedChats?: string[]; favouriteChats?: string[] }) => {
+  const saveLists = (changes: { pinnedChats?: string[]; favouriteChats?: string[]; archivedChats?: string[] }) => {
     void dispatch(updateProfile(changes)).then((result) => {
       if (updateProfile.rejected.match(result)) toast.showError(result.payload);
     });
@@ -122,6 +129,18 @@ export default function ChatsScreen() {
   };
   const toggleFavourite = (id: string) =>
     saveLists({ favouriteChats: favourites.includes(id) ? favourites.filter((item) => item !== id) : [id, ...favourites] });
+
+  const toggleArchive = (item: Conversation) => {
+    const id = item.messagesArrayID;
+    if (archived.includes(id)) {
+      saveLists({ archivedChats: archived.filter((entry) => entry !== id) });
+      toast.show(t('chats.unarchived', { name: item.peer.name }), 'info');
+    } else {
+      // An archived chat leaves the top of the list too.
+      saveLists({ archivedChats: [id, ...archived], pinnedChats: pinned.filter((entry) => entry !== id) });
+      toast.show(t('chats.archivedToast', { name: item.peer.name }), 'info');
+    }
+  };
 
   const mute = (id: string, until: string | null) => {
     void api
@@ -233,6 +252,28 @@ export default function ChatsScreen() {
       </Pressable>
     ) : null;
 
+  const archivedCount = useMemo(() => items.filter((item) => archived.includes(item.messagesArrayID)).length, [archived, items]);
+  const archivedRow =
+    archivedCount > 0 && !query.trim() && filter === 'all' ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('chats.archivedTitle')}
+        onPress={() => router.push('/chats/archived')}
+        style={({ pressed }) => [styles.hiddenRow, { opacity: pressed ? 0.7 : 1 }]}
+      >
+        <View style={styles.hiddenIcon}>
+          <Archive size={18} color={colors.white} />
+        </View>
+        <MediumText fontSize={15} style={styles.flex1}>
+          {t('chats.archivedTitle')}
+        </MediumText>
+        <RegularText fontSize={13} color={colors.gray}>
+          {archivedCount}
+        </RegularText>
+        <ChevronRight size={18} color={colors.gray} />
+      </Pressable>
+    ) : null;
+
   const open = (conversation: Conversation) =>
     router.push({ pathname: '/chat/[id]', params: { id: conversation.messagesArrayID } });
 
@@ -244,29 +285,15 @@ export default function ChatsScreen() {
     const isPinned = pinned.includes(id);
     const isFavourite = favourites.includes(id);
     const muted = isMuted(id);
-    // Swipe right: pin, favourite and hide. Swipe left: mute, block, report and delete.
-    const person = item.group || item.peer.deleted ? null : item.peer;
+    // Swipe right: just Mute and More; everything else is in the More sheet.
     const leftActions: SwipeAction[] = [
-      { key: 'pin', label: t(isPinned ? 'chats.unpin' : 'chats.pin'), icon: isPinned ? PinOff : Pin, onPress: () => togglePin(id) },
-      { key: 'fav', label: t(isFavourite ? 'chats.unfavourite' : 'chats.favourite'), icon: isFavourite ? StarOff : Star, onPress: () => toggleFavourite(id) },
-      { key: 'hide', label: t('chats.hide'), icon: EyeOff, onPress: () => hideChat(item) },
-    ];
-    const rightActions: SwipeAction[] = [
       { key: 'mute', label: t(muted ? 'chats.unmute' : 'chats.mute'), icon: muted ? Bell : BellOff, onPress: () => chooseMute(item) },
-      ...(person
-        ? [
-            isBlocked(person._id)
-              ? { key: 'unblock', label: t('block.unblockShort'), icon: Ban, onPress: () => void unblockUser(person._id).catch((error: unknown) => toast.showError(codeOf(error))) }
-              : { key: 'block', label: t('block.blockShort'), icon: Ban, onPress: () => confirmBlock(person) },
-            { key: 'report', label: t('chats.report'), icon: Flag, onPress: () => setReporting({ userId: person._id, name: person.name }) },
-          ]
-        : []),
-      { key: 'delete', label: t('chats.delete'), icon: Trash2, tone: 'danger' as const, onPress: () => confirmDelete(item) },
+      { key: 'more', label: t('chats.more'), icon: Ellipsis, onPress: () => setMoreFor(item) },
     ];
     return (
       <SwipeRow
         left={leftActions}
-        right={rightActions}
+        right={NO_ACTIONS}
         open={openRow?.id === id ? openRow.side : null}
         onOpenChange={(side) => setOpenRow(side ? { id, side } : null)}
       >
@@ -365,7 +392,14 @@ export default function ChatsScreen() {
         ref={listRef}
         data={shown}
         // The Hidden chats row sits above the first chat, out of sight until you scroll down past the top.
-        ListHeaderComponent={hiddenRow ?? undefined}
+        ListHeaderComponent={
+          hiddenRow || archivedRow ? (
+            <>
+              {hiddenRow}
+              {archivedRow}
+            </>
+          ) : undefined
+        }
         onLayout={(event) => setListHeight(event.nativeEvent.layout.height)}
         onContentSizeChange={() => {
           // Tucked away only on the plain list; found through the search it stays in view.
@@ -408,6 +442,31 @@ export default function ChatsScreen() {
         }
       />
       <ReportSheet target={reporting} onClose={() => setReporting(null)} />
+      <ChatActionsSheet
+        chat={moreFor}
+        onClose={() => setMoreFor(null)}
+        state={{
+          pinned: moreFor ? pinned.includes(moreFor.messagesArrayID) : false,
+          favourite: moreFor ? favourites.includes(moreFor.messagesArrayID) : false,
+          archived: moreFor ? archived.includes(moreFor.messagesArrayID) : false,
+          blocked: moreFor ? isBlocked(moreFor.peer._id) : false,
+        }}
+        handlers={{
+          onPin: () => moreFor && togglePin(moreFor.messagesArrayID),
+          onFavourite: () => moreFor && toggleFavourite(moreFor.messagesArrayID),
+          onArchive: () => moreFor && toggleArchive(moreFor),
+          onHide: () => moreFor && hideChat(moreFor),
+          onBlock: () => {
+            if (!moreFor) return;
+            const peer = moreFor.peer;
+            if (isBlocked(peer._id)) void unblockUser(peer._id).catch((error: unknown) => toast.showError(codeOf(error)));
+            else confirmBlock(peer);
+          },
+          onReport: () => moreFor && setReporting({ userId: moreFor.peer._id, name: moreFor.peer.name }),
+          onDelete: () => moreFor && confirmDelete(moreFor),
+          onViewProfile: () => moreFor && router.push({ pathname: '/user/[id]', params: { id: moreFor.peer._id } }),
+        }}
+      />
     </Screen>
   );
 }
