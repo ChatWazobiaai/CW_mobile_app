@@ -30,6 +30,9 @@ import type {
   Message,
   ScheduleCallInput,
   ScheduledCall,
+  ScheduledCallInvite,
+  GroupInvitation,
+  GroupInvitePreview,
   StudioJob,
   StudioQuota,
   User,
@@ -152,7 +155,7 @@ export interface OtpTicket {
 }
 
 export type ProfileUpdate = Partial<
-  Pick<User, 'username' | 'profilePictureUrl' | 'language' | 'translationLanguage' | 'autoTranslate' | 'readReceipts' | 'readAloudVoice' | 'promoPushes' | 'pinnedChats' | 'favouriteChats' | 'archivedChats' | 'pinnedCallPeers' | 'favouriteCallPeers' | 'emergencyContacts'>
+  Pick<User, 'username' | 'profilePictureUrl' | 'language' | 'translationLanguage' | 'autoTranslate' | 'readReceipts' | 'readAloudVoice' | 'promoPushes' | 'pinnedChats' | 'favouriteChats' | 'archivedChats' | 'groupAdds' | 'pinnedCallPeers' | 'favouriteCallPeers' | 'emergencyContacts'>
 > & { handle?: string };
 
 export const api = {
@@ -251,13 +254,24 @@ export const api = {
     request<{ group: GroupDetail }>({ method: 'PATCH', url: `/api/groups/${groupId}`, data: body }).then((data) => data.group),
   /** Adds people; with "approve new members" on, a member's picks wait as requests (`requested`). */
   addGroupMembers: (groupId: string, userIds: string[]) =>
-    request<{ group: GroupDetail; added: number; requested: number }>({ method: 'POST', url: `/api/groups/${groupId}/members`, data: { userIds } }),
+    request<{ group: GroupDetail; added: number; requested: number; invited?: number }>({ method: 'POST', url: `/api/groups/${groupId}/members`, data: { userIds } }),
+  /** The group's invite link code; `reset` (admins) makes a new one and the old link stops working. */
+  groupInviteCode: (groupId: string, reset = false) =>
+    request<{ code: string }>({ method: 'POST', url: `/api/groups/${groupId}/link`, data: { reset } }).then((data) => data.code),
+  groupInvitePreview: (code: string) =>
+    request<{ invite: GroupInvitePreview }>({ method: 'GET', url: `/api/groups/invite/${encodeURIComponent(code)}` }).then((data) => data.invite),
+  joinGroupByInvite: (code: string) =>
+    request<{ invite: GroupInvitePreview; status: 'joined' | 'requested' }>({ method: 'POST', url: `/api/groups/invite/${encodeURIComponent(code)}/join` }),
+  groupInvitations: () =>
+    request<{ invitations: GroupInvitation[] }>({ method: 'GET', url: '/api/groups/invitations' }).then((data) => data.invitations),
+  answerGroupInvitation: (groupId: string, accept: boolean) =>
+    request<{ invite: GroupInvitePreview }>({ method: 'POST', url: `/api/groups/${groupId}/invitation`, data: { accept } }).then((data) => data.invite),
   answerGroupRequest: (groupId: string, userId: string, accept: boolean) =>
     request<{ group: GroupDetail }>({ method: 'POST', url: `/api/groups/${groupId}/requests/${userId}`, data: { accept } }).then((data) => data.group),
   getBlocked: () => request<{ users: ConversationPeer[] }>({ method: 'GET', url: '/api/moderation/blocked' }).then((data) => data.users),
   block: (userId: string) => request<unknown>({ method: 'POST', url: `/api/moderation/blocked/${userId}` }),
   unblock: (userId: string) => request<unknown>({ method: 'DELETE', url: `/api/moderation/blocked/${userId}` }),
-  report: (body: { userId?: string; messageId?: string; reason: ReportReason; note?: string }) =>
+  report: (body: { userId?: string; messageId?: string; groupId?: string; reason: ReportReason; note?: string }) =>
     request<unknown>({ method: 'POST', url: '/api/moderation/reports', data: body }),
   getWarnings: () => request<{ warnings: AccountWarning[] }>({ method: 'GET', url: '/api/moderation/warnings' }).then((data) => data.warnings),
   markWarningsRead: () => request<unknown>({ method: 'POST', url: '/api/moderation/warnings/read' }),
@@ -328,6 +342,12 @@ export const api = {
     request<{ scheduledCall: ScheduledCall }>({ method: 'POST', url: '/api/calls/scheduled', data: input }).then(
       (data) => data.scheduledCall,
     ),
+  scheduledInviteCode: (id: string) =>
+    request<{ code: string }>({ method: 'POST', url: `/api/calls/scheduled/${encodeURIComponent(id)}/link` }).then((data) => data.code),
+  scheduledInvitePreview: (code: string) =>
+    request<{ invite: ScheduledCallInvite }>({ method: 'GET', url: `/api/calls/scheduled/invite/${encodeURIComponent(code)}` }).then((data) => data.invite),
+  acceptScheduledInvite: (code: string) =>
+    request<{ scheduledCall: ScheduledCall }>({ method: 'POST', url: `/api/calls/scheduled/invite/${encodeURIComponent(code)}/accept` }).then((data) => data.scheduledCall),
   cancelScheduledCall: (id: string) =>
     request<null>({ method: 'DELETE', url: `/api/calls/scheduled/${encodeURIComponent(id)}` }),
   deleteAccount: () => request<null>({ method: 'DELETE', url: '/api/auth/me' }),

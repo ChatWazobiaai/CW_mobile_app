@@ -1,9 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
-import { ChevronRight, Crown, LogOut, Pencil, Shield, UserPlus, Users, Check, ShieldCheck, X } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Archive, ArchiveRestore, Bell, BellOff, Copy, Crown, Flag, Link2, LockKeyhole, LogOut, Pencil, RefreshCw, Share2, Shield, Star, StarOff, Trash2, UserPlus, Users, Check, ShieldCheck, X, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
+
+import { ReportSheet, type ReportTarget } from '@/components/moderation/ReportSheet';
+import { useChatPrefs } from '@/hooks/useChatPrefs';
+import { groupInviteUrl } from '@/utils/inviteLinks';
 
 import { SharedItems } from '@/components/chat/SharedItems';
 import { Avatar, BoldText, Button, EmptyState, MediumText, ProgressBar, RegularText, Screen, ScreenHeader, Sheet, TextField } from '@/components/ui';
@@ -19,7 +24,41 @@ import type { GroupMember, GroupRole } from '@/types/shared';
 
 const RANK: Record<GroupRole, number> = { owner: 3, admin: 2, member: 1 };
 
-/** A group's or team's info: members and roles, its teams, and leaving. */
+/** One row in the group's action list; `danger` is red (leave, delete, report). */
+function ActionRow({ icon: Icon, label, onPress, danger, first }: { icon: LucideIcon; label: string; onPress: () => void; danger?: boolean; first?: boolean }) {
+  const tint = danger ? DANGER : colors.white;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.action, first ? null : styles.actionDivider, { backgroundColor: pressed ? colors.cardStrong : 'transparent' }]}
+    >
+      <View style={[styles.actionIcon, danger ? styles.actionIconDanger : null]}>
+        <Icon size={18} color={tint} />
+      </View>
+      <MediumText fontSize={15} color={tint} style={styles.flex}>
+        {label}
+      </MediumText>
+    </Pressable>
+  );
+}
+
+/** A round shortcut under the group's name: add people, invite link, mute. */
+function QuickAction({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.quick, { opacity: pressed ? 0.7 : 1 }]}>
+      <Icon size={20} color={colors.white} />
+      <MediumText fontSize={12} center numberOfLines={1}>
+        {label}
+      </MediumText>
+    </Pressable>
+  );
+}
+
+const DANGER = '#E5383B';
+
+/** A group's info: shortcuts, members and roles, invite link, my settings for the chat, and leaving. */
 export default function GroupInfoScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -34,6 +73,10 @@ export default function GroupInfoScreen() {
   const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const prefs = useChatPrefs(group?.messagesArrayID ?? `g${groupId}`, group?.name ?? '');
 
   const fail = (caught: unknown) => toast.error(errorMessage(toApiError(caught).code as LocalErrorCode));
 
@@ -52,7 +95,8 @@ export default function GroupInfoScreen() {
     );
   }
 
-  const isTeam = group.parentGroupId !== null;
+  // Teams are gone from the app: an old team shows and works like any other group.
+  const isTeam = false;
   const admin = group.myRole !== 'member';
   const roleLabel = (role: GroupRole) => t(`groups.role.${role}`);
 
@@ -84,29 +128,35 @@ export default function GroupInfoScreen() {
       },
     });
 
+  const openLink = async (reset = false) => {
+    setLinkOpen(true);
+    if (link && !reset) return;
+    try {
+      setLink(groupInviteUrl(await api.groupInviteCode(group._id, reset)));
+      if (reset) toast.show(t('groupInvite.linkReset'), 'success');
+    } catch (caught) {
+      setLinkOpen(false);
+      fail(caught);
+    }
+  };
+  const shareLink = () => link && void Share.share({ message: t('groupInvite.shareMessage', { url: link }), url: link });
+  const copyLink = () =>
+    link &&
+    void Clipboard.setStringAsync(link).then(() => toast.show(t('groupInvite.copied'), 'success'));
+  const confirmReset = () =>
+    dialog.confirm({
+      title: t('groupInvite.resetTitle'),
+      message: t('groupInvite.resetMessage'),
+      confirmLabel: t('groupInvite.reset'),
+      onConfirm: () => void openLink(true),
+    });
+  const goToChats = () => router.dismissTo('/chats');
+
   const saveName = () =>
     void run(async () => {
       setGroup(await api.updateGroup(group._id, { name: newName.trim() }));
       setRenaming(false);
     });
-
-  const openTeam = (team: (typeof group.teams)[number]) => {
-    if (team.isMember) {
-      router.push({ pathname: '/chat/[id]', params: { id: team.messagesArrayID } });
-      return;
-    }
-    dialog.confirm({
-      title: t('groups.joinTeamTitle', { name: team.name }),
-      message: t('groups.joinTeamMessage'),
-      confirmLabel: t('groups.join'),
-      onConfirm: () => {
-        void api
-          .joinTeam(team._id)
-          .then(() => router.push({ pathname: '/chat/[id]', params: { id: team.messagesArrayID } }))
-          .catch(fail);
-      },
-    });
-  };
 
   // What I may do to the member in the sheet: never to myself or to someone of my rank or above.
   const canManage = acting && acting.user._id !== myId && RANK[group.myRole] > RANK[acting.role];
@@ -136,50 +186,15 @@ export default function GroupInfoScreen() {
             ) : null}
           </View>
           <RegularText fontSize={14} color={colors.gray} center>
-            {isTeam ? t('groups.teamOf', { name: group.parentName ?? '' }) + ' · ' : ''}
             {t('groups.members', { count: group.memberCount })}
           </RegularText>
         </View>
 
-        {!isTeam ? (
-          <View style={styles.section}>
-            <View style={styles.sectionHead}>
-              <MediumText fontSize={13} color={colors.gray}>
-                {t('groups.teams')}
-              </MediumText>
-              {admin ? (
-                <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/groups/new', params: { parentId: group._id } })}>
-                  <MediumText fontSize={14} color={colors.primary}>
-                    {t('groups.newTeam')}
-                  </MediumText>
-                </Pressable>
-              ) : null}
-            </View>
-            {group.teams.length === 0 ? (
-              <RegularText fontSize={14} color={colors.gray}>
-                {admin ? t('groups.noTeamsAdmin') : t('groups.noTeams')}
-              </RegularText>
-            ) : (
-              group.teams.map((team) => (
-                <Pressable key={team._id} accessibilityRole="button" onPress={() => openTeam(team)} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}>
-                  <View style={styles.teamIcon}>
-                    <Users size={18} color={colors.white} />
-                  </View>
-                  <View style={styles.flex}>
-                    <MediumText fontSize={16} numberOfLines={1}>
-                      {team.name}
-                    </MediumText>
-                    <RegularText fontSize={13} color={colors.gray}>
-                      {t('groups.members', { count: team.memberCount })}
-                      {team.isMember ? '' : ` · ${t('groups.notJoined')}`}
-                    </RegularText>
-                  </View>
-                  <ChevronRight size={18} color={colors.gray} />
-                </Pressable>
-              ))
-            )}
-          </View>
-        ) : null}
+        <View style={styles.quickRow}>
+          {admin || !isTeam ? <QuickAction icon={UserPlus} label={t('groupInvite.add')} onPress={() => router.push({ pathname: '/groups/new', params: { addTo: group._id } })} /> : null}
+          <QuickAction icon={Link2} label={t('groupInvite.link')} onPress={() => void openLink()} />
+          <QuickAction icon={prefs.muted ? Bell : BellOff} label={t(prefs.muted ? 'chats.unmute' : 'chats.mute')} onPress={prefs.toggleMute} />
+        </View>
 
         {admin ? (
           <View style={styles.approveRow}>
@@ -288,8 +303,48 @@ export default function GroupInfoScreen() {
 
         <SharedItems messagesArrayID={group.messagesArrayID} />
 
-        <Button variant="danger" icon={<LogOut size={18} color={colors.white} />} title={isTeam ? t('groups.leaveTeam') : t('groups.leave')} onPress={leave} />
+        <View style={styles.card}>
+          <ActionRow first icon={prefs.favourite ? StarOff : Star} label={t(prefs.favourite ? 'chats.unfavourite' : 'chats.favourite')} onPress={prefs.toggleFavourite} />
+          <ActionRow icon={prefs.archived ? ArchiveRestore : Archive} label={t(prefs.archived ? 'chats.unarchive' : 'chats.archive')} onPress={prefs.toggleArchive} />
+          <ActionRow icon={LockKeyhole} label={t('groupInvite.lockChat')} onPress={() => prefs.lock(goToChats)} />
+        </View>
+
+        <View style={styles.card}>
+          {group.myRole !== 'owner' ? (
+            <ActionRow first danger icon={Flag} label={t('groupInvite.report')} onPress={() => setReporting({ groupId: group._id, name: group.name })} />
+          ) : null}
+          <ActionRow first={group.myRole === 'owner'} danger icon={Trash2} label={t('groupInvite.deleteChat')} onPress={() => prefs.confirmDelete(goToChats)} />
+          <ActionRow danger icon={LogOut} label={t('groups.leave')} onPress={leave} />
+        </View>
       </ScrollView>
+
+      <ReportSheet target={reporting} onClose={() => setReporting(null)} />
+
+      <Sheet visible={linkOpen} onClose={() => setLinkOpen(false)} closeLabel={t('common.close')}>
+        <View style={styles.sheetHead}>
+          <View style={styles.linkBadge}>
+            <Link2 size={24} color={colors.black} />
+          </View>
+          <BoldText fontSize={18} center>
+            {t('groupInvite.linkTitle')}
+          </BoldText>
+          <RegularText fontSize={13} color={colors.gray} center>
+            {group.approveMembers ? t('groupInvite.linkHintApprove') : t('groupInvite.linkHint')}
+          </RegularText>
+        </View>
+        <View style={styles.linkBox}>
+          {link ? (
+            <RegularText fontSize={14} numberOfLines={2} selectable>
+              {link}
+            </RegularText>
+          ) : (
+            <ProgressBar style={{ width: 120, alignSelf: 'center' }} accessibilityLabel={t('common.loading')} />
+          )}
+        </View>
+        <Button title={t('groupInvite.share')} icon={<Share2 size={18} color={colors.black} />} disabled={!link} onPress={shareLink} />
+        <Button variant="outline" title={t('groupInvite.copy')} icon={<Copy size={18} color={colors.white} />} disabled={!link} onPress={copyLink} />
+        {admin ? <Button variant="outline" title={t('groupInvite.reset')} icon={<RefreshCw size={18} color={colors.white} />} onPress={confirmReset} /> : null}
+      </Sheet>
 
       <Sheet visible={acting !== null} onClose={() => setActing(null)} closeLabel={t('common.close')}>
         {acting ? (
@@ -364,4 +419,13 @@ const styles = StyleSheet.create({
   sectionLabel: { marginBottom: 6 },
   answer: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
   answerYes: { backgroundColor: colors.pureWhite },
+  quickRow: { flexDirection: 'row', gap: 10 },
+  quick: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.md, backgroundColor: colors.card },
+  card: { borderRadius: radius.lg, backgroundColor: colors.card, overflow: 'hidden' },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, height: 54 },
+  actionDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  actionIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardStrong },
+  actionIconDanger: { backgroundColor: '#E5383B26' },
+  linkBadge: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.pureWhite, marginBottom: 4 },
+  linkBox: { padding: 14, borderRadius: radius.md, backgroundColor: colors.cardStrong, minHeight: 52, justifyContent: 'center' },
 });

@@ -209,7 +209,7 @@ export default function ChatScreen() {
   const peer = conversation?.peer ?? null;
   /** Their account is gone: the chat can be read, not written to or called. */
   const peerDeleted = !messagesArrayID.startsWith("g") && Boolean(peer?.deleted);
-  // Groups and teams: ids start with "g".
+  // Groups: ids start with "g".
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const { isBlocked } = useBlocked();
   const isGroup = messagesArrayID.startsWith("g");
@@ -233,10 +233,8 @@ export default function ChatScreen() {
       ),
     [group],
   );
-  const canAnnounce =
-    isGroup &&
-    groupMeta?.parentGroupId != null &&
-    groupMeta.myRole !== "member";
+  // There is one kind of group now (no teams inside groups), so nothing to also post to.
+  const canAnnounce = false;
   const [alsoToParent, setAlsoToParent] = useState(false);
   // Group calls: who to ring, and a call already running here that I can join.
   const groupCalls = useGroupCall();
@@ -1002,7 +1000,7 @@ export default function ChatScreen() {
     : peerTyping
     ? t("chat.typing")
     : isGroup
-      ? `${groupMeta?.parentName ? `${t("groups.teamOf", { name: groupMeta.parentName })} · ` : ""}${t("groups.members", { count: groupMeta?.memberCount ?? group?.memberCount ?? 0 })}`
+      ? t("groups.members", { count: groupMeta?.memberCount ?? group?.memberCount ?? 0 })
       : peer?.online
         ? t("common.online")
         : peer

@@ -1,7 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
-import { Archive, Bell, BellOff, ChevronRight, Ellipsis, EyeOff, LockKeyhole, MessagesSquare, SquarePen, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, Star, Video } from 'lucide-react-native';
+import { Archive, MailPlus, Bell, BellOff, ChevronRight, Ellipsis, EyeOff, LockKeyhole, MessagesSquare, SquarePen, Mic, Image as ImageIcon, Phone, PhoneMissed, Pin, Star, Video } from 'lucide-react-native';
 import { ChatActionsSheet } from '@/components/chat/ChatActionsSheet';
+import { useGroupInvitations } from '@/hooks/useGroupInvitations';
 import { SwipeRow, type SwipeAction } from '@/components/chat/SwipeRow';
 import { callLogTitle, formatCallDuration } from '@/components/chat/CallLogRow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -252,6 +253,30 @@ export default function ChatsScreen() {
       </Pressable>
     ) : null;
 
+  const invitations = useGroupInvitations();
+  const invitationsRow =
+    invitations.items.length > 0 && !query.trim() ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('groupInvite.invitations')}
+        onPress={() => router.push('/groups/invitations')}
+        style={({ pressed }) => [styles.hiddenRow, { opacity: pressed ? 0.7 : 1 }]}
+      >
+        <View style={[styles.hiddenIcon, styles.inviteIcon]}>
+          <MailPlus size={18} color={colors.black} />
+        </View>
+        <MediumText fontSize={15} style={styles.flex1}>
+          {t('groupInvite.invitations')}
+        </MediumText>
+        <View style={styles.badge}>
+          <MediumText fontSize={12} color={colors.black}>
+            {invitations.items.length}
+          </MediumText>
+        </View>
+        <ChevronRight size={18} color={colors.gray} />
+      </Pressable>
+    ) : null;
+
   const archivedCount = useMemo(() => items.filter((item) => archived.includes(item.messagesArrayID)).length, [archived, items]);
   const archivedRow =
     archivedCount > 0 && !query.trim() && filter === 'all' ? (
@@ -393,9 +418,10 @@ export default function ChatsScreen() {
         data={shown}
         // The Hidden chats row sits above the first chat, out of sight until you scroll down past the top.
         ListHeaderComponent={
-          hiddenRow || archivedRow ? (
+          hiddenRow || archivedRow || invitationsRow ? (
             <>
               {hiddenRow}
+              {invitationsRow}
               {archivedRow}
             </>
           ) : undefined
@@ -474,6 +500,7 @@ export default function ChatsScreen() {
 const styles = StyleSheet.create({
   hiddenRow: { height: HIDDEN_ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4 },
   hiddenIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  inviteIcon: { backgroundColor: colors.pureWhite },
   flex1: { flex: 1 },
   deletedTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
   list: { flexGrow: 1, paddingBottom: 24 },

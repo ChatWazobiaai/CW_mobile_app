@@ -17,6 +17,8 @@ export interface ReportTarget {
   userId?: string;
   /** Set when flagging one message. */
   messageId?: string;
+  /** Set when reporting a whole group. */
+  groupId?: string;
   name: string;
 }
 
@@ -45,7 +47,8 @@ export function ReportSheet({ target, onClose, onReported }: ReportSheetProps) {
     if (!target) return;
     setBusy(true);
     try {
-      await api.report({ ...(target.messageId ? { messageId: target.messageId } : { userId: target.userId }), reason, ...(note.trim() ? { note: note.trim() } : {}) });
+      const about = target.messageId ? { messageId: target.messageId } : target.groupId ? { groupId: target.groupId } : { userId: target.userId };
+      await api.report({ ...about, reason, ...(note.trim() ? { note: note.trim() } : {}) });
       toast.show(target.messageId ? t('report.messageDone') : t('report.userDone', { name: target.name }), 'success');
       const done = target;
       onClose();

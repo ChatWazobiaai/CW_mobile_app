@@ -69,6 +69,23 @@ export default function SettingsScreen() {
     });
   };
 
+  // Who may put me straight into a group; anyone else sends an invitation I accept or decline.
+  const chooseGroupAdds = () =>
+    dialog.show({
+      title: t('groupInvite.whoCanAdd'),
+      message: t('groupInvite.whoCanAddHint'),
+      actions: [
+        ...(['everyone', 'contacts', 'nobody'] as const).map((policy) => ({
+          label: t(`groupInvite.policy.${policy}`),
+          onPress: () =>
+            void dispatch(updateProfile({ groupAdds: policy })).then((result) => {
+              if (updateProfile.rejected.match(result)) toast.showError(result.payload);
+            }),
+        })),
+        { label: t('common.cancel'), style: 'cancel' as const },
+      ],
+    });
+
   const toggleReadReceipts = async (value: boolean) => {
     const result = await dispatch(updateProfile({ readReceipts: value }));
     if (updateProfile.rejected.match(result)) toast.showError(result.payload);
@@ -270,6 +287,13 @@ export default function SettingsScreen() {
                 thumbColor={colors.pureWhite}
               />
             }
+          />
+          <SettingsRow
+            icon={<UsersRound size={18} color={colors.primary} />}
+            title={t('groupInvite.whoCanAdd')}
+            value={t(`groupInvite.policy.${user?.groupAdds ?? 'everyone'}`)}
+            hint={t('groupInvite.whoCanAddHint')}
+            onPress={chooseGroupAdds}
           />
           <SettingsRow
             icon={<Gamepad2 size={18} color={colors.primary} />}

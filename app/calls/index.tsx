@@ -1,10 +1,11 @@
 import { useFocusEffect } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
 import { SwipeRow } from '@/components/chat/SwipeRow';
-import { CalendarClock, Phone, Pin, PinOff, Plus, Star, StarOff, Trash2, PhoneIncoming, PhoneMissed, PhoneOutgoing, Video, X } from 'lucide-react-native';
+import { CalendarClock, Phone, Pin, PinOff, Plus, Share2, Star, StarOff, Trash2, PhoneIncoming, PhoneMissed, PhoneOutgoing, Video, X } from 'lucide-react-native';
+import { scheduledInviteUrl } from '@/utils/inviteLinks';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View, Platform } from 'react-native';
+import { FlatList, Pressable, RefreshControl, Share, StyleSheet, View, Platform } from 'react-native';
 
 import {
   Avatar,
@@ -140,6 +141,16 @@ export default function CallsScreen() {
       },
     });
 
+  // A link anyone can open to add this call to their own calls (the first person to accept gets it).
+  const shareScheduled = async (item: ScheduledCall) => {
+    try {
+      const url = scheduledInviteUrl(await api.scheduledInviteCode(item._id));
+      await Share.share({ message: t('callInvite.shareMessage', { time: formatScheduleTime(item.at), url }), url });
+    } catch (error) {
+      toast.show(toApiError(error).message, 'error');
+    }
+  };
+
   const upcoming = (
     <View style={styles.upcoming}>
       {scheduled.items.length > 0 ? (
@@ -170,6 +181,11 @@ export default function CallsScreen() {
                 backgroundColor={colors.primaryFaded}
               >
                 {item.type === 'video' ? <Video size={18} color={colors.primary} /> : <Phone size={18} color={colors.primary} />}
+              </IconButton>
+            ) : null}
+            {item.mine ? (
+              <IconButton label={t('callInvite.share')} onPress={() => void shareScheduled(item)}>
+                <Share2 size={18} color={colors.white} />
               </IconButton>
             ) : null}
             <IconButton label={t('schedule.cancel')} onPress={() => cancelScheduled(item)}>
