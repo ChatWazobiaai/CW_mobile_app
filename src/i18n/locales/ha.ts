@@ -1856,6 +1856,10 @@ export const ha: Translations = {
     settingsHint: "Mutanen da za ka yi hira ko kira nan take",
   },
   groupInvite: {
+    groupLabel: "Rukuni",
+    adminTools: "Kayan aikin mai kula",
+    seeAll: "Duba duk membobi {{count}}",
+    showLess: "Nuna kaɗan",
     title: "Gayyatar rukuni",
     invalid: "Wannan hanyar gayyata ba ta aiki",
     invalidHint: "An sake saita hanyar ko rukunin babu shi kuma. Nemi sabuwar hanya.",

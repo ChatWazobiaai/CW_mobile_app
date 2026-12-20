@@ -1854,6 +1854,10 @@ export const en = {
     settingsHint: "People to chat with or call at once",
   },
   groupInvite: {
+    groupLabel: "Group",
+    adminTools: "Admin tools",
+    seeAll: "See all {{count}} members",
+    showLess: "Show less",
     title: "Group invite",
     invalid: "This invite link doesn't work",
     invalidHint: "The link was reset or the group no longer exists. Ask for a new link.",

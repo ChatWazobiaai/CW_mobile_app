@@ -1858,6 +1858,10 @@ export const fr: Translations = {
     settingsHint: "Les personnes à joindre tout de suite",
   },
   groupInvite: {
+    groupLabel: "Groupe",
+    adminTools: "Outils d'admin",
+    seeAll: "Voir les {{count}} membres",
+    showLess: "Voir moins",
     title: "Invitation au groupe",
     invalid: "Ce lien d'invitation ne fonctionne pas",
     invalidHint: "Le lien a été réinitialisé ou le groupe n'existe plus. Demandez un nouveau lien.",

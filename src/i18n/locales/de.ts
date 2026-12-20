@@ -1858,6 +1858,10 @@ export const de: Translations = {
     settingsHint: "Personen, die du sofort erreichst",
   },
   groupInvite: {
+    groupLabel: "Gruppe",
+    adminTools: "Admin-Werkzeuge",
+    seeAll: "Alle {{count}} Mitglieder ansehen",
+    showLess: "Weniger anzeigen",
     title: "Gruppeneinladung",
     invalid: "Dieser Einladungslink funktioniert nicht",
     invalidHint: "Der Link wurde zurückgesetzt oder die Gruppe existiert nicht mehr. Bitte um einen neuen Link.",

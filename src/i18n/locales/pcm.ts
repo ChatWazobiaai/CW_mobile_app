@@ -1856,6 +1856,10 @@ export const pcm: Translations = {
     settingsHint: "People wey you fit chat or call sharp sharp",
   },
   groupInvite: {
+    groupLabel: "Group",
+    adminTools: "Admin tools",
+    seeAll: "See all {{count}} members",
+    showLess: "Show small",
     title: "Group invite",
     invalid: "Dis invite link no dey work",
     invalidHint: "Dem don reset di link or di group no dey again. Ask for new link.",

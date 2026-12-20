@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useRouter } from '@/hooks/useRouter';
 import * as Clipboard from 'expo-clipboard';
-import { Archive, ArchiveRestore, Bell, BellOff, Copy, Crown, Flag, Link2, LockKeyhole, LogOut, Pencil, RefreshCw, Share2, Shield, Star, StarOff, Trash2, UserPlus, Users, Check, ShieldCheck, X, type LucideIcon } from 'lucide-react-native';
+import { Archive, ArchiveRestore, Bell, BellOff, Copy, Crown, Flag, Link2, LockKeyhole, LogOut, Pencil, RefreshCw, Share2, Shield, Star, StarOff, Trash2, UserPlus, Users, Check, ChevronDown, ChevronUp, ShieldCheck, X, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
@@ -23,6 +23,8 @@ import { colors, radius } from '@/theme';
 import type { GroupMember, GroupRole } from '@/types/shared';
 
 const RANK: Record<GroupRole, number> = { owner: 3, admin: 2, member: 1 };
+/** Members shown before "See all". */
+const MEMBER_PREVIEW = 8;
 
 /** One row in the group's action list; `danger` is red (leave, delete, report). */
 function ActionRow({ icon: Icon, label, onPress, danger, first }: { icon: LucideIcon; label: string; onPress: () => void; danger?: boolean; first?: boolean }) {
@@ -48,8 +50,10 @@ function ActionRow({ icon: Icon, label, onPress, danger, first }: { icon: Lucide
 function QuickAction({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.quick, { opacity: pressed ? 0.7 : 1 }]}>
-      <Icon size={20} color={colors.white} />
-      <MediumText fontSize={12} center numberOfLines={1}>
+      <View style={styles.quickIcon}>
+        <Icon size={20} color={colors.white} />
+      </View>
+      <MediumText fontSize={12} center numberOfLines={1} color={colors.gray}>
         {label}
       </MediumText>
     </Pressable>
@@ -76,6 +80,7 @@ export default function GroupInfoScreen() {
   const [reporting, setReporting] = useState<ReportTarget | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const prefs = useChatPrefs(group?.messagesArrayID ?? `g${groupId}`, group?.name ?? '');
 
   const fail = (caught: unknown) => toast.error(errorMessage(toApiError(caught).code as LocalErrorCode));
@@ -161,151 +166,172 @@ export default function GroupInfoScreen() {
   // What I may do to the member in the sheet: never to myself or to someone of my rank or above.
   const canManage = acting && acting.user._id !== myId && RANK[group.myRole] > RANK[acting.role];
 
+  // Owner first, then admins, then everyone else; me at the top of my rank.
+  const sortedMembers = [...group.members].sort((a, b) => RANK[b.role] - RANK[a.role] || Number(b.user._id === myId) - Number(a.user._id === myId));
+  const shownMembers = showAll ? sortedMembers : sortedMembers.slice(0, MEMBER_PREVIEW);
+  const addPeople = () => router.push({ pathname: '/groups/new', params: { addTo: group._id } });
+
   return (
     <Screen>
-      <ScreenHeader title={isTeam ? t('groups.teamInfo') : t('groups.info')} />
+      <ScreenHeader
+        title=""
+        right={
+          admin ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('groups.rename')}
+              hitSlop={8}
+              onPress={() => {
+                setNewName(group.name);
+                setRenaming(true);
+              }}
+              style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.7 : 1 }]}
+            >
+              <Pencil size={17} color={colors.white} />
+            </Pressable>
+          ) : undefined
+        }
+      />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.hero}>
-          <Avatar uri={group.avatarUrl} name={group.name} size={96} />
-          <View style={styles.nameRow}>
-            <BoldText fontSize={24} center numberOfLines={2}>
-              {group.name}
-            </BoldText>
-            {admin ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('groups.rename')}
-                hitSlop={8}
-                onPress={() => {
-                  setNewName(group.name);
-                  setRenaming(true);
-                }}
-              >
-                <Pencil size={18} color={colors.gray} />
-              </Pressable>
-            ) : null}
+          <View style={styles.avatarRing}>
+            <Avatar uri={group.avatarUrl} name={group.name} size={108} />
           </View>
-          <RegularText fontSize={14} color={colors.gray} center>
-            {t('groups.members', { count: group.memberCount })}
-          </RegularText>
+          <BoldText fontSize={26} center numberOfLines={2} style={styles.heroName}>
+            {group.name}
+          </BoldText>
+          <View style={styles.heroMeta}>
+            <Users size={14} color={colors.gray} />
+            <RegularText fontSize={14} color={colors.gray}>
+              {t('groupInvite.groupLabel')} · {t('groups.members', { count: group.memberCount })}
+            </RegularText>
+          </View>
         </View>
 
         <View style={styles.quickRow}>
-          {admin || !isTeam ? <QuickAction icon={UserPlus} label={t('groupInvite.add')} onPress={() => router.push({ pathname: '/groups/new', params: { addTo: group._id } })} /> : null}
+          <QuickAction icon={UserPlus} label={t('groupInvite.add')} onPress={addPeople} />
           <QuickAction icon={Link2} label={t('groupInvite.link')} onPress={() => void openLink()} />
           <QuickAction icon={prefs.muted ? Bell : BellOff} label={t(prefs.muted ? 'chats.unmute' : 'chats.mute')} onPress={prefs.toggleMute} />
+          <QuickAction icon={prefs.favourite ? StarOff : Star} label={t(prefs.favourite ? 'chats.unfavourite' : 'chats.favourite')} onPress={prefs.toggleFavourite} />
         </View>
 
         {admin ? (
-          <View style={styles.approveRow}>
-            <ShieldCheck size={20} color={colors.white} />
-            <View style={styles.flex}>
-              <MediumText fontSize={15}>{t('groups.approveMembers')}</MediumText>
-              <RegularText fontSize={12} color={colors.gray}>
-                {t('groups.approveMembersHint')}
-              </RegularText>
-            </View>
-            <Switch
-              value={group.approveMembers}
-              disabled={busy}
-              onValueChange={(on) => void run(async () => setGroup(await api.updateGroup(group._id, { approveMembers: on })))}
-              trackColor={{ true: colors.switchOn, false: colors.gray65 }}
-              ios_backgroundColor={colors.gray65}
-              thumbColor={colors.pureWhite}
-              accessibilityLabel={t('groups.approveMembers')}
-            />
-          </View>
-        ) : null}
-
-        {admin && group.requests.length > 0 ? (
-          <View style={styles.section}>
+          <View>
             <MediumText fontSize={13} color={colors.gray} style={styles.sectionLabel}>
-              {t('groups.requests', { count: group.requests.length })}
+              {t('groupInvite.adminTools')}
             </MediumText>
-            {group.requests.map((request) => (
-              <View key={request.user._id} style={styles.row}>
-                <Avatar userId={request.user._id} uri={request.user.profilePictureUrl} name={request.user.name} size={42} />
+            <View style={styles.card}>
+              <View style={styles.action}>
+                <View style={styles.actionIcon}>
+                  <ShieldCheck size={18} color={colors.white} />
+                </View>
                 <View style={styles.flex}>
-                  <MediumText fontSize={16} numberOfLines={1}>
-                    {request.user.name}
-                  </MediumText>
-                  <RegularText fontSize={12} color={colors.gray} numberOfLines={1}>
-                    {t('groups.addedBy', { name: request.requestedBy.name })}
+                  <MediumText fontSize={15}>{t('groups.approveMembers')}</MediumText>
+                  <RegularText fontSize={12} color={colors.gray} numberOfLines={2}>
+                    {t('groups.approveMembersHint')}
                   </RegularText>
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('groups.decline', { name: request.user.name })}
+                <Switch
+                  value={group.approveMembers}
                   disabled={busy}
-                  onPress={() => void run(async () => setGroup(await api.answerGroupRequest(group._id, request.user._id, false)))}
-                  style={({ pressed }) => [styles.answer, { opacity: pressed ? 0.7 : 1 }]}
-                >
-                  <X size={18} color={colors.white} />
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('groups.accept', { name: request.user.name })}
-                  disabled={busy}
-                  onPress={() => void run(async () => setGroup(await api.answerGroupRequest(group._id, request.user._id, true)))}
-                  style={({ pressed }) => [styles.answer, styles.answerYes, { opacity: pressed ? 0.7 : 1 }]}
-                >
-                  <Check size={18} color={colors.black} />
-                </Pressable>
+                  onValueChange={(on) => void run(async () => setGroup(await api.updateGroup(group._id, { approveMembers: on })))}
+                  trackColor={{ true: colors.switchOn, false: colors.gray65 }}
+                  ios_backgroundColor={colors.gray65}
+                  thumbColor={colors.pureWhite}
+                  accessibilityLabel={t('groups.approveMembers')}
+                />
               </View>
-            ))}
+              {group.requests.map((request) => (
+                <View key={request.user._id} style={[styles.memberRow, styles.actionDivider]}>
+                  <Avatar userId={request.user._id} uri={request.user.profilePictureUrl} name={request.user.name} size={40} />
+                  <View style={styles.flex}>
+                    <MediumText fontSize={15} numberOfLines={1}>
+                      {request.user.name}
+                    </MediumText>
+                    <RegularText fontSize={12} color={colors.gray} numberOfLines={1}>
+                      {t('groups.addedBy', { name: request.requestedBy.name })}
+                    </RegularText>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('groups.decline', { name: request.user.name })}
+                    disabled={busy}
+                    onPress={() => void run(async () => setGroup(await api.answerGroupRequest(group._id, request.user._id, false)))}
+                    style={({ pressed }) => [styles.answer, { opacity: pressed ? 0.7 : 1 }]}
+                  >
+                    <X size={17} color={colors.white} />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('groups.accept', { name: request.user.name })}
+                    disabled={busy}
+                    onPress={() => void run(async () => setGroup(await api.answerGroupRequest(group._id, request.user._id, true)))}
+                    style={({ pressed }) => [styles.answer, styles.answerYes, { opacity: pressed ? 0.7 : 1 }]}
+                  >
+                    <Check size={17} color={colors.black} />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
           </View>
         ) : null}
 
-        <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <MediumText fontSize={13} color={colors.gray}>
-              {t('groups.members', { count: group.memberCount })}
-            </MediumText>
-            {admin || !isTeam ? (
-              <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/groups/new', params: { addTo: group._id } })} style={styles.addRow}>
-                <UserPlus size={16} color={colors.primary} />
-                <MediumText fontSize={14} color={colors.primary}>
-                  {t('groups.addMembers')}
+        <View>
+          <MediumText fontSize={13} color={colors.gray} style={styles.sectionLabel}>
+            {t('groups.members', { count: group.memberCount })}
+          </MediumText>
+          <View style={styles.card}>
+            <ActionRow first icon={UserPlus} label={t('groups.addMembers')} onPress={addPeople} />
+            <ActionRow icon={Link2} label={t('groupInvite.shareLink')} onPress={() => void openLink()} />
+            {shownMembers.map((member) => {
+              const me = member.user._id === myId;
+              return (
+                <Pressable
+                  key={member.user._id}
+                  accessibilityRole="button"
+                  disabled={me}
+                  onPress={() => setActing(member)}
+                  style={({ pressed }) => [styles.memberRow, styles.actionDivider, { backgroundColor: pressed ? colors.cardStrong : 'transparent' }]}
+                >
+                  <Avatar userId={member.user._id} uri={member.user.profilePictureUrl} name={member.user.name} size={40} online={member.user.online} />
+                  <View style={styles.flex}>
+                    <MediumText fontSize={15} numberOfLines={1}>
+                      {me ? t('scoreboard.you', { name: member.user.name }) : member.user.name}
+                    </MediumText>
+                    <RegularText fontSize={12} color={colors.gray} numberOfLines={1}>
+                      {member.user.phoneNumber}
+                    </RegularText>
+                  </View>
+                  {member.role !== 'member' ? (
+                    <View style={[styles.badge, member.role === 'owner' ? styles.badgeOwner : null]}>
+                      {member.role === 'owner' ? <Crown size={11} color={colors.black} /> : <Shield size={11} color={colors.white} />}
+                      <MediumText fontSize={11} color={member.role === 'owner' ? colors.black : colors.white}>
+                        {roleLabel(member.role)}
+                      </MediumText>
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+            {sortedMembers.length > MEMBER_PREVIEW ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowAll((value) => !value)}
+                style={({ pressed }) => [styles.seeAll, styles.actionDivider, { opacity: pressed ? 0.7 : 1 }]}
+              >
+                <MediumText fontSize={14}>
+                  {showAll ? t('groupInvite.showLess') : t('groupInvite.seeAll', { count: sortedMembers.length })}
                 </MediumText>
+                {showAll ? <ChevronUp size={16} color={colors.white} /> : <ChevronDown size={16} color={colors.white} />}
               </Pressable>
             ) : null}
           </View>
-          {group.members.map((member) => {
-            const me = member.user._id === myId;
-            return (
-              <Pressable
-                key={member.user._id}
-                accessibilityRole="button"
-                onPress={() => (me ? undefined : setActing(member))}
-                style={({ pressed }) => [styles.row, { opacity: pressed && !me ? 0.7 : 1 }]}
-              >
-                <Avatar userId={member.user._id} uri={member.user.profilePictureUrl} name={member.user.name} size={42} online={member.user.online} />
-                <View style={styles.flex}>
-                  <MediumText fontSize={16} numberOfLines={1}>
-                    {me ? t('scoreboard.you', { name: member.user.name }) : member.user.name}
-                  </MediumText>
-                  <RegularText fontSize={13} color={colors.gray} numberOfLines={1}>
-                    {member.user.phoneNumber}
-                  </RegularText>
-                </View>
-                {member.role !== 'member' ? (
-                  <View style={styles.badge}>
-                    {member.role === 'owner' ? <Crown size={12} color={colors.black} /> : <Shield size={12} color={colors.black} />}
-                    <MediumText fontSize={11} color={colors.black}>
-                      {roleLabel(member.role)}
-                    </MediumText>
-                  </View>
-                ) : null}
-              </Pressable>
-            );
-          })}
         </View>
 
         <SharedItems messagesArrayID={group.messagesArrayID} />
 
         <View style={styles.card}>
-          <ActionRow first icon={prefs.favourite ? StarOff : Star} label={t(prefs.favourite ? 'chats.unfavourite' : 'chats.favourite')} onPress={prefs.toggleFavourite} />
-          <ActionRow icon={prefs.archived ? ArchiveRestore : Archive} label={t(prefs.archived ? 'chats.unarchive' : 'chats.archive')} onPress={prefs.toggleArchive} />
+          <ActionRow first icon={prefs.archived ? ArchiveRestore : Archive} label={t(prefs.archived ? 'chats.unarchive' : 'chats.archive')} onPress={prefs.toggleArchive} />
           <ActionRow icon={LockKeyhole} label={t('groupInvite.lockChat')} onPress={() => prefs.lock(goToChats)} />
         </View>
 
@@ -405,27 +431,28 @@ export default function GroupInfoScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingTop: 12, paddingBottom: 40, gap: 24 },
-  hero: { alignItems: 'center', gap: 8 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  section: { gap: 4 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  teamIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.white, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
-  sheetHead: { alignItems: 'center', gap: 6 },
-  approveRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: radius.md, padding: 14 },
-  sectionLabel: { marginBottom: 6 },
-  answer: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
-  answerYes: { backgroundColor: colors.pureWhite },
-  quickRow: { flexDirection: 'row', gap: 10 },
-  quick: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.md, backgroundColor: colors.card },
+  content: { paddingTop: 4, paddingBottom: 48, gap: 22 },
+  headerButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.card },
+  hero: { alignItems: 'center', gap: 6 },
+  avatarRing: { padding: 4, borderRadius: 60, borderWidth: 1, borderColor: colors.border, marginBottom: 8 },
+  heroName: { paddingHorizontal: 12 },
+  heroMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  quickRow: { flexDirection: 'row', gap: 8 },
+  quick: { flex: 1, alignItems: 'center', gap: 8, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: colors.card },
+  quickIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardStrong },
+  sectionLabel: { marginBottom: 8, marginLeft: 4 },
   card: { borderRadius: radius.lg, backgroundColor: colors.card, overflow: 'hidden' },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, height: 54 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, minHeight: 56, paddingVertical: 8 },
   actionDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   actionIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardStrong },
   actionIconDanger: { backgroundColor: '#E5383B26' },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.cardStrong, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 4 },
+  badgeOwner: { backgroundColor: colors.pureWhite },
+  seeAll: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 48 },
+  answer: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.cardStrong },
+  answerYes: { backgroundColor: colors.pureWhite },
+  sheetHead: { alignItems: 'center', gap: 6 },
   linkBadge: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.pureWhite, marginBottom: 4 },
   linkBox: { padding: 14, borderRadius: radius.md, backgroundColor: colors.cardStrong, minHeight: 52, justifyContent: 'center' },
 });

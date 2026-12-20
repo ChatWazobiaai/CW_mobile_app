@@ -1857,6 +1857,10 @@ export const es: Translations = {
     settingsHint: "Personas con quien chatear o a quien llamar al instante",
   },
   groupInvite: {
+    groupLabel: "Grupo",
+    adminTools: "Herramientas de admin",
+    seeAll: "Ver los {{count}} miembros",
+    showLess: "Ver menos",
     title: "Invitación al grupo",
     invalid: "Este enlace de invitación no funciona",
     invalidHint: "El enlace se restableció o el grupo ya no existe. Pide un enlace nuevo.",

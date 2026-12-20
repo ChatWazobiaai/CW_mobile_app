@@ -1856,6 +1856,10 @@ export const yo: Translations = {
     settingsHint: "Àwọn tí o lè bá sọ̀rọ̀ tàbí pè lẹ́sẹ̀kẹsẹ̀",
   },
   groupInvite: {
+    groupLabel: "Ẹgbẹ́",
+    adminTools: "Irinṣẹ́ alábòójútó",
+    seeAll: "Wo gbogbo ọmọ ẹgbẹ́ {{count}}",
+    showLess: "Fi díẹ̀ hàn",
     title: "Ìpè sí ẹgbẹ́",
     invalid: "Ìjápọ̀ ìpè yìí kò ṣiṣẹ́",
     invalidHint: "Wọ́n ti tún ìjápọ̀ náà ṣe tàbí ẹgbẹ́ náà kò sí mọ́. Béèrè ìjápọ̀ tuntun.",

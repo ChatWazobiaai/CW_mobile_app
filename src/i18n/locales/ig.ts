@@ -1856,6 +1856,10 @@ export const ig: Translations = {
     settingsHint: "Ndị ị ga-akpọ ozugbo",
   },
   groupInvite: {
+    groupLabel: "Otu",
+    adminTools: "Ngwaọrụ onye nlekọta",
+    seeAll: "Hụ ndị otu {{count}} niile",
+    showLess: "Gosi ole na ole",
     title: "Òkù otu",
     invalid: "Njikọ òkù a anaghị arụ ọrụ",
     invalidHint: "E megharịrị njikọ ahụ ma ọ bụ otu ahụ adịghịzi. Rịọ maka njikọ ọhụrụ.",
