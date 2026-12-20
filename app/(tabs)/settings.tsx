@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from "@/hooks/useRouter";
-import { ArrowLeftRight, CircleHelp, Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, Volume2, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Siren, Phone, Mail, Megaphone, Gamepad2, Radar, UsersRound, ChevronRight } from 'lucide-react-native';
+import { ArrowLeftRight, CircleHelp, Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, Volume2, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Siren, Phone, Mail, Megaphone, Gamepad2, UsersRound, ChevronRight } from 'lucide-react-native';
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Switch, View, AppState } from 'react-native';
 
@@ -14,6 +14,7 @@ import {
   SettingsGroup,
   SettingsRow,
 } from "@/components/ui";
+import { TapRadar, TapDot } from "@/components/settings/TapRadar";
 import { useLanguageName } from "@/hooks/useLanguageName";
 import { builtInLanguageName, currentLanguage } from "@/i18n";
 import { useCredits } from "@/providers/CreditsProvider";
@@ -183,7 +184,7 @@ export default function SettingsScreen() {
         >
           <View style={styles.tapText}>
             <View style={styles.tapBadge}>
-              <View style={styles.tapDot} />
+              <TapDot />
               <MediumText fontSize={12} color={TAP_GREEN}>
                 {t("tapConnect.nearby")}
               </MediumText>
@@ -199,15 +200,7 @@ export default function SettingsScreen() {
               <ChevronRight size={16} color={colors.black} />
             </View>
           </View>
-          {/* A still radar: rings round the green dot. */}
-          <View style={styles.radar} accessible={false}>
-            <View style={[styles.ring, styles.ring3]} />
-            <View style={[styles.ring, styles.ring2]} />
-            <View style={[styles.ring, styles.ring1]} />
-            <View style={styles.radarCore}>
-              <Radar size={22} color={colors.black} />
-            </View>
-          </View>
+          <TapRadar />
         </Pressable>
 
         <SettingsGroup title={t("settings.identity")}>
@@ -461,12 +454,5 @@ const styles = StyleSheet.create({
   tapCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 18, borderRadius: radius.lg, backgroundColor: colors.card, borderWidth: 1, borderColor: '#25C26E40', overflow: 'hidden' },
   tapText: { flex: 1, gap: 6 },
   tapBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, height: 24, borderRadius: 12, backgroundColor: '#25C26E1F' },
-  tapDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: TAP_GREEN },
   tapButton: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: TAP_GREEN },
-  radar: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', borderWidth: 1, borderColor: '#25C26E' },
-  ring1: { width: 64, height: 64, borderRadius: 32, opacity: 0.55 },
-  ring2: { width: 88, height: 88, borderRadius: 44, opacity: 0.3 },
-  ring3: { width: 112, height: 112, borderRadius: 56, opacity: 0.15 },
-  radarCore: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: TAP_GREEN },
 });
