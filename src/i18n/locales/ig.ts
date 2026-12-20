@@ -532,6 +532,7 @@ export const ig: Translations = {
     stopSharing: "Kwụsị ịkesa",
     sharingScreen: "Ị na-ekesa ihuenyo gị",
     screenShareFailed: "Ịkesa ihuenyo amaliteghị.",
+    screenShareSimulator: "Ịkekọrịta ihuenyo chọrọ ezigbo iPhone. Simulator iPhone enweghị ike ikekọrịta ihuenyo ya.",
     react: "Meghachi",
     upgradeToVideo: "Gbanwee gaa vidiyo",
     videoAfterAnswer: "Vidiyo nwere ike ịmalite ozugbo ha zara.",

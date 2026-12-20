@@ -1,3 +1,4 @@
+import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import type { MediaStream, MediaStreamTrack, RTCPeerConnection } from 'react-native-webrtc';
 
@@ -9,6 +10,12 @@ import { getWebRTC } from './webrtc';
  * (plugins/screen-share-extension) records the screen and hands the frames to the app.
  */
 export const screenShareSupported = Platform.OS === 'android' || (Platform.OS === 'ios' && ScreenSharePicker !== null);
+
+/**
+ * The iPhone simulator has no screen-broadcast service: iOS never shows its Start Broadcast sheet
+ * there, and the call library refuses screen capture. Only a real iPhone can share its screen.
+ */
+export const screenShareBlockedOnSimulator = Platform.OS === 'ios' && !Device.isDevice;
 
 /** Asks the phone to capture the screen (the system shows its own consent prompt). */
 export async function captureScreen(): Promise<MediaStream> {

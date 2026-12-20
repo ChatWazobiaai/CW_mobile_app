@@ -532,6 +532,7 @@ export const pcm: Translations = {
     stopSharing: "Stop to share",
     sharingScreen: "You dey share your screen",
     screenShareFailed: "Screen sharing no start.",
+    screenShareSimulator: "Screen sharing need real iPhone. The iPhone simulator no fit share im screen.",
     react: "React",
     upgradeToVideo: "Change am to video",
     videoAfterAnswer: "Video fit start once dem pick.",

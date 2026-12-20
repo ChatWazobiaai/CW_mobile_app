@@ -532,6 +532,7 @@ export const fr: Translations = {
     stopSharing: "Arrêter le partage",
     sharingScreen: "Vous partagez votre écran",
     screenShareFailed: "Le partage d'écran n'a pas démarré.",
+    screenShareSimulator: "Le partage d'écran nécessite un vrai iPhone. Le simulateur d'iPhone ne peut pas partager son écran.",
     react: "Réagir",
     upgradeToVideo: 'Passer en vidéo',
     videoAfterAnswer: 'La vidéo peut démarrer une fois l\'appel décroché.',

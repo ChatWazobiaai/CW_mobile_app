@@ -530,6 +530,7 @@ export const en = {
     stopSharing: "Stop sharing",
     sharingScreen: "You're sharing your screen",
     screenShareFailed: "Screen sharing didn't start.",
+    screenShareSimulator: "Screen sharing needs a real iPhone. The iPhone simulator can't share its screen.",
     react: "React",
     upgradeToVideo: 'Switch to video',
     videoAfterAnswer: 'Video can start once they answer.',

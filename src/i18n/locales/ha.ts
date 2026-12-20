@@ -532,6 +532,7 @@ export const ha: Translations = {
     stopSharing: "Daina rabawa",
     sharingScreen: "Kana raba allonka",
     screenShareFailed: "Raba allo bai fara ba.",
+    screenShareSimulator: "Raba allo yana buƙatar iPhone na gaske. Simulator na iPhone ba zai iya raba allonsa ba.",
     react: "Mayar da martani",
     upgradeToVideo: "Koma bidiyo",
     videoAfterAnswer: "Bidiyo zai iya farawa da zarar sun amsa.",

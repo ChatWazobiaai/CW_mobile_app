@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from '@/hooks/useRouter';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { screenShareBlockedOnSimulator } from '@/services/screenShare';
 import { useTranslation } from 'react-i18next';
 
 import { errorMessage, type LocalErrorCode } from '@/i18n';
@@ -404,6 +405,11 @@ export function GroupCallProvider({ children }: { children: React.ReactNode }) {
   }, [t, toast, update]);
 
   const toggleScreenShare = useCallback(() => {
+    // Checked before asking the host, so nobody is asked to approve a share that cannot start.
+    if (screenShareBlockedOnSimulator) {
+      toast.show(t('calls.screenShareSimulator'), 'error');
+      return;
+    }
     const created = engine.current;
     const current = ref.current;
     if (!created || !current || current.phase !== 'active' || current.session.type !== 'video') return;

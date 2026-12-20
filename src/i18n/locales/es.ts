@@ -532,6 +532,7 @@ export const es: Translations = {
     stopSharing: "Dejar de compartir",
     sharingScreen: "Estás compartiendo tu pantalla",
     screenShareFailed: "No se pudo compartir la pantalla.",
+    screenShareSimulator: "Compartir pantalla necesita un iPhone real. El simulador de iPhone no puede compartir su pantalla.",
     react: "Reaccionar",
     upgradeToVideo: 'Cambiar a videollamada',
     videoAfterAnswer: 'El video puede empezar cuando contesten.',

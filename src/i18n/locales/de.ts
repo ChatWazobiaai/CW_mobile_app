@@ -532,6 +532,7 @@ export const de: Translations = {
     stopSharing: "Teilen beenden",
     sharingScreen: "Du teilst deinen Bildschirm",
     screenShareFailed: "Bildschirmfreigabe ist nicht gestartet.",
+    screenShareSimulator: "Bildschirmfreigabe braucht ein echtes iPhone. Der iPhone-Simulator kann seinen Bildschirm nicht teilen.",
     react: "Reagieren",
     upgradeToVideo: 'Zu Video wechseln',
     videoAfterAnswer: 'Video geht, sobald angenommen wurde.',

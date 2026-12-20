@@ -532,6 +532,7 @@ export const yo: Translations = {
     stopSharing: "Dá pínpín dúró",
     sharingScreen: "O ń pín ojú-ìbòjú rẹ",
     screenShareFailed: "Pínpín ojú-ìbòjú kò bẹ̀rẹ̀.",
+    screenShareSimulator: "Pínpín ojú-iboju nílò iPhone gidi. Simulator iPhone kò lè pín ojú-iboju rẹ̀.",
     react: "Fèsì",
     upgradeToVideo: "Yípadà sí fídíò",
     videoAfterAnswer: "Fídíò lè bẹ̀rẹ̀ nígbà tí wọ́n bá dáhùn.",
