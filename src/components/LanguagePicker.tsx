@@ -1,13 +1,18 @@
-import { Check, Globe, Languages, MapPin, X } from 'lucide-react-native';
+import { Globe, Languages, MapPin, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LanguageDetailsSheet } from '@/components/language/LanguageDetailsSheet';
+import { SwipeLanguageRow } from '@/components/language/SwipeLanguageRow';
 import { Button, BoldText, EmptyState, IconButton, MediumText, RegularText, SearchField } from '@/components/ui';
+import { markLanguageSwiped, recordLanguageUse, toggleFavouriteLanguage, useLanguageChoices } from '@/hooks/useLanguageChoices';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { fetchLanguages } from '@/store/slices/preferencesSlice';
 import { colors, radius } from '@/theme';
+import type { LanguageOption } from '@/types/shared';
+import { arrangeLanguages, type LanguageRow } from '@/utils/languageOrder';
 
 /** The filters, in the order they scroll: global first, then Nigeria and its neighbours, then the rest of Africa. */
 const REGIONS: { key: string; flag?: string }[] = [
@@ -47,6 +52,10 @@ export function LanguagePicker({ selected, saving = null, onChoose }: LanguagePi
   // Tapping a language only marks it; Save applies it. Null means nothing new is marked.
   const [marked, setMarked] = useState<string | null>(null);
   const active = marked ?? selected;
+  const choices = useLanguageChoices();
+  // The row whose swipe actions are showing, and the language whose details sheet is open.
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [details, setDetails] = useState<LanguageOption | null>(null);
   const changed = marked !== null && marked !== selected;
 
   useEffect(() => {
@@ -56,14 +65,16 @@ export function LanguagePicker({ selected, saving = null, onChoose }: LanguagePi
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const inRegion = region ? languages.filter((language) => (language.regions ?? ['GLOBAL']).includes(region)) : languages;
-    if (!needle) return inRegion;
-    return inRegion.filter(
-      (language) =>
-        language.name.toLowerCase().includes(needle) ||
-        language.nativeName.toLowerCase().includes(needle) ||
-        language.code.toLowerCase() === needle,
-    );
-  }, [languages, query, region]);
+    const matching = needle
+      ? inRegion.filter(
+          (language) =>
+            language.name.toLowerCase().includes(needle) ||
+            language.nativeName.toLowerCase().includes(needle) ||
+            language.code.toLowerCase() === needle,
+        )
+      : inRegion;
+    return arrangeLanguages(matching, region, choices);
+  }, [choices, languages, query, region]);
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
@@ -84,7 +95,8 @@ export function LanguagePicker({ selected, saving = null, onChoose }: LanguagePi
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               onPress={() => setRegion(active && key !== null ? null : key)}
-              style={[styles.region, active ? styles.regionOn : null]}
+              hitSlop={{ top: 6, bottom: 6 }}
+              style={({ pressed }) => [styles.region, active ? styles.regionOn : null, pressed ? styles.regionPressed : null]}
             >
               {entry?.flag ? (
                 <Text style={styles.flag} allowFontScaling={false}>
@@ -102,6 +114,11 @@ export function LanguagePicker({ selected, saving = null, onChoose }: LanguagePi
           );
         })}
       </ScrollView>
+      {!choices.swiped ? (
+        <RegularText fontSize={12} color={colors.gray} style={styles.hint}>
+          {t('settings.languageSwipeHint')}
+        </RegularText>
+      ) : null}
       {languages.length === 0 ? (
         <View style={styles.loading}>
           <ActivityIndicator color={colors.white} />
@@ -109,40 +126,44 @@ export function LanguagePicker({ selected, saving = null, onChoose }: LanguagePi
       ) : (
         <FlatList
           data={filtered}
-          keyExtractor={(item) => item.code}
+          keyExtractor={(row: LanguageRow) => (row.kind === 'header' ? `#${row.section}` : row.language.code)}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.list}
+          onScrollBeginDrag={() => setOpenRow(null)}
           ListEmptyComponent={
             <EmptyState icon={<Languages size={30} color={colors.white} />} title={t('settings.noLanguage')} />
           }
-          renderItem={({ item }) => {
-            const isSelected = item.code === active;
+          renderItem={({ item: row }) => {
+            if (row.kind === 'header') {
+              return (
+                <MediumText fontSize={13} color={colors.gray} style={styles.sectionTitle}>
+                  {t(`settings.languageSection_${row.section}`)}
+                </MediumText>
+              );
+            }
+            const item = row.language;
+            const firstLanguage = filtered.find((entry) => entry.kind === 'language');
             return (
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityLabel={item.name}
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => setMarked(item.code)}
-                style={[styles.row, isSelected ? styles.rowSelected : null]}
-              >
-                <View style={styles.text}>
-                  <MediumText fontSize={16} color={isSelected ? colors.black : undefined}>
-                    {item.nativeName}
-                  </MediumText>
-                  <RegularText fontSize={13} color={isSelected ? colors.ink : colors.gray}>
-                    {item.name}
-                  </RegularText>
-                </View>
-                {saving === item.code ? (
-                  <ActivityIndicator color={isSelected ? colors.black : colors.white} />
-                ) : isSelected ? (
-                  <View style={styles.tick}>
-                    <Check size={16} color={colors.pureWhite} strokeWidth={3} />
-                  </View>
-                ) : null}
-              </Pressable>
+              <SwipeLanguageRow
+                language={item}
+                selected={item.code === active}
+                saving={saving === item.code}
+                favourite={choices.favourites.includes(item.code)}
+                open={openRow === item.code}
+                hint={!choices.swiped && firstLanguage?.kind === 'language' && firstLanguage.language.code === item.code}
+                onOpenChange={(open) => {
+                  if (open) markLanguageSwiped();
+                  setOpenRow(open ? item.code : null);
+                }}
+                onPress={() => {
+                  setOpenRow(null);
+                  setMarked(item.code);
+                }}
+                onToggleFavourite={() => toggleFavouriteLanguage(item.code)}
+                onDetails={() => setDetails(item)}
+              />
             );
           }}
         />
@@ -152,12 +173,21 @@ export function LanguagePicker({ selected, saving = null, onChoose }: LanguagePi
           title={t('common.save')}
           loading={Boolean(saving)}
           onPress={() => {
-            if (marked) onChoose(marked);
+            if (marked) {
+              recordLanguageUse(marked);
+              onChoose(marked);
+            }
             setMarked(null);
           }}
           style={styles.save}
         />
       ) : null}
+      <LanguageDetailsSheet
+        language={details}
+        favourite={details ? choices.favourites.includes(details.code) : false}
+        onToggleFavourite={() => details && toggleFavouriteLanguage(details.code)}
+        onClose={() => setDetails(null)}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -191,27 +221,29 @@ export function LanguageSheet({ visible, title, onClose, ...picker }: LanguageSh
 }
 
 const styles = StyleSheet.create({
-  regionsBar: { flexGrow: 0, marginTop: 10 },
-  regions: { gap: 8, paddingRight: 8 },
-  region: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.card },
-  regionOn: { backgroundColor: colors.pureWhite },
-  flag: { fontSize: 17, lineHeight: 21 },
+  regionsBar: { flexGrow: 0, flexShrink: 0, marginTop: 12, marginBottom: 4 },
+  regions: { gap: 8, paddingRight: 16, alignItems: 'center' },
+  region: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+    gap: 7,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceRaised,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.glassEdge,
+  },
+  regionOn: { backgroundColor: colors.pureWhite, borderColor: colors.pureWhite },
+  regionPressed: { opacity: 0.6 },
+  flag: { fontSize: 18, lineHeight: 22 },
   flex: { flex: 1 },
   sheet: { flex: 1, backgroundColor: colors.black, paddingHorizontal: 16 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, minHeight: 60 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { gap: 8, paddingVertical: 14, flexGrow: 1 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: radius.lg,
-    backgroundColor: colors.card,
-  },
-  /** The chosen language: a solid white row, not an outline. */
-  rowSelected: { backgroundColor: colors.pureWhite },
-  tick: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' },
-  text: { flex: 1, gap: 2 },
+  hint: { marginTop: 8, marginLeft: 4 },
+  sectionTitle: { marginTop: 6, marginLeft: 4 },
   save: { marginTop: 8, marginBottom: 8 },
 });

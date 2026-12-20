@@ -25,6 +25,7 @@ import type {
   Creation,
   DeviceContact,
   IceServer,
+  LanguageDetails,
   LanguageOption,
   Message,
   ScheduleCallInput,
@@ -199,6 +200,11 @@ export const api = {
   /** The app's texts in an extra language: ready, or still being translated (ask again shortly). */
   appLanguage: (code: string) =>
     request<{ status: 'pending' | 'ready' | 'failed'; version: string; strings?: Record<string, string> }>({ method: 'GET', url: `/api/meta/app-language/${encodeURIComponent(code)}` }),
+
+  languageDetails: (code: string, reader: string) =>
+    request<{ details: LanguageDetails }>({ method: 'GET', url: `/api/meta/language-details/${encodeURIComponent(code)}`, params: { reader } }).then(
+      (data) => data.details,
+    ),
 
   languages: () =>
     request<{ languages: LanguageOption[] }>({ method: 'GET', url: '/api/meta/languages' }).then(

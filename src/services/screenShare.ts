@@ -1,18 +1,25 @@
 import { Platform } from 'react-native';
 import type { MediaStream, MediaStreamTrack, RTCPeerConnection } from 'react-native-webrtc';
 
+import { ScreenSharePicker } from '../../modules/screen-share-picker';
 import { getWebRTC } from './webrtc';
 
 /**
- * Screen sharing works on Android, where the WebRTC library brings its own capture service. An
- * iPhone needs a separate broadcast extension, which this app does not have yet.
+ * Android: the WebRTC library brings its own capture service. iPhone: the app's broadcast add-on
+ * (plugins/screen-share-extension) records the screen and hands the frames to the app.
  */
-export const screenShareSupported = Platform.OS === 'android';
+export const screenShareSupported = Platform.OS === 'android' || (Platform.OS === 'ios' && ScreenSharePicker !== null);
 
 /** Asks the phone to capture the screen (the system shows its own consent prompt). */
 export async function captureScreen(): Promise<MediaStream> {
   const webrtc = getWebRTC();
   if (!webrtc || !screenShareSupported) throw new Error('Screen sharing is not available on this phone');
+  if (Platform.OS === 'ios') {
+    // iOS's own "Start Broadcast" sheet; the add-on only sends frames once the person starts it.
+    const started = await ScreenSharePicker?.start();
+    if (!started) throw new Error('Screen sharing was not started');
+    return webrtc.mediaDevices.getDisplayMedia({});
+  }
   // Half resolution keeps text readable while staying light enough to send to several people.
   return webrtc.mediaDevices.getDisplayMedia({ android: { resolutionScale: 0.5 } });
 }

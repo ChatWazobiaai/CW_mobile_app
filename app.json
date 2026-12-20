@@ -256,6 +256,7 @@
       ],
       "./plugins/withCleartextTraffic",
       "./plugins/withJitsiWebRTCPod",
+      "./plugins/withScreenShareExtension",
       [
         "expo-notifications",
         {
@@ -284,7 +285,24 @@
         }
       },
       "eas": {
-        "projectId": "d322e30c-0886-4d4f-89c8-a915779f3432"
+        "projectId": "d322e30c-0886-4d4f-89c8-a915779f3432",
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "ChatWazobiaScreenShare",
+                  "bundleIdentifier": "ai.chatwazobia.app.ScreenShare",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.ai.chatwazobia.app"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
       }
     },
     "owner": "ikenna_ibeneme",
