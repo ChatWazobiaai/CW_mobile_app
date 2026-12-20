@@ -5,6 +5,7 @@ import { Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'rea
 import Svg, { Path } from 'react-native-svg';
 
 import { colors } from '@/theme';
+import { knownSpot, loadSpot, saveSpot, type FloatingSpot } from './floatingSpot';
 
 export type FloatingAction = 'voiceCall' | 'videoCall' | 'speaker' | 'camera';
 
@@ -45,6 +46,8 @@ interface FloatingMenuProps<A extends string = FloatingAction> {
   onHoldLock?: () => void;
   /** Label on the lock shown above the button while holding. */
   lockLabel?: string;
+  /** Remember where the button was left, under this name, in every screen that shares it. */
+  spotKey?: string;
 }
 
 /** How far up the finger slides, while holding, to lock the recording. */
@@ -67,8 +70,19 @@ const MARGIN = 12;
 const SPAN = 150;
 /** Degrees left empty between neighbouring petals. */
 const PETAL_GAP = 4;
+/** The offset that puts the button just past a side edge, out of sight. */
+function hiddenX(side: 'left' | 'right', width: number, diameter: number): number {
+  return side === 'right' ? MARGIN + diameter + 4 : -(width - MARGIN + 4);
+}
+
 /** Finger travel below this is a tap; anything more is a drag. */
 const TAP_SLOP = 6;
+/** Pushed this far past a side edge (as a share of the button), it tucks away into that side. */
+const TUCK_PAST = 0.4;
+/** The line left on the edge when tucked: its touch area and the drawn line. */
+const HANDLE_TOUCH = 28;
+const HANDLE_LINE = 5;
+const HANDLE_LENGTH = 56;
 
 export function floatingMenuDiameter(size: number): number {
   return 56 + Math.min(5, Math.max(0, size)) * 6;
@@ -234,7 +248,7 @@ function Fan({
  * Round floating button (chat and calls screens). Drag it anywhere inside `bounds`; a tap (a touch
  * that does not travel) fans out its actions in an arc that opens towards free space.
  */
-export function FloatingMenu<A extends string = FloatingAction>({ size, labels, onAction, bounds, items: given, icon = Mic, keepOpen, onHoldStart, onHoldEnd, onHoldLock, lockLabel }: FloatingMenuProps<A>) {
+export function FloatingMenu<A extends string = FloatingAction>({ size, labels, onAction, bounds, items: given, icon = Mic, keepOpen, onHoldStart, onHoldEnd, onHoldLock, lockLabel, spotKey }: FloatingMenuProps<A>) {
   const items = (given ?? CHAT_ITEMS) as FloatingItem[];
   const diameter = floatingMenuDiameter(size);
   const [open, setOpen] = useState(false);
@@ -243,6 +257,12 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
   /** Offset from the resting place in the bottom-right corner; zero or negative. */
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const position = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  /** Where it rests as a share of the free space (see floatingSpot), saved for every chat. */
+  const saved = useRef<FloatingSpot>((spotKey && knownSpot(spotKey)) || { fx: 0, fy: 0, tucked: null });
+  /** Hidden into a side, leaving a line there to tap. */
+  const [tucked, setTucked] = useState<'left' | 'right' | null>(saved.current.tucked);
+  const lineIn = useRef(new Animated.Value(saved.current.tucked ? 1 : 0)).current;
+  const moved = useRef(false);
   const progress = useRef(items.map(() => new Animated.Value(bounds ? 0 : 1))).current;
   // Buttons can be added later (a call's Add person); each new one needs its own animation, shown as the
   // others are, or the fan would read an animation that isn't there.
@@ -292,17 +312,66 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
   const width = bounds?.width ?? 0;
   const height = bounds?.height ?? 0;
 
-  // Keep the button inside the area when it shrinks (keyboard) or the size setting changes.
+  // The saved spot, placed in this area; again when it changes size (keyboard, size setting), so the
+  // button keeps its place instead of being pushed around.
+  const [spotLoaded, setSpotLoaded] = useState(0);
+  useEffect(() => {
+    if (!spotKey) return;
+    let alive = true;
+    void loadSpot(spotKey).then((stored) => {
+      if (!alive || !stored || moved.current) return;
+      saved.current = stored;
+      setTucked(stored.tucked);
+      lineIn.setValue(stored.tucked ? 1 : 0);
+      setSpotLoaded((n) => n + 1);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [lineIn, spotKey]);
   useEffect(() => {
     if (!width || !height) return;
-    setOffset((current) => {
-      const x = clamp(current.x, -Math.max(0, width - diameter - MARGIN * 2), 0);
-      const y = clamp(current.y, -Math.max(0, height - diameter - MARGIN * 2), 0);
-      if (x === current.x && y === current.y) return current;
-      position.setValue({ x, y });
-      return { x, y };
-    });
-  }, [diameter, height, position, width]);
+    const x = -saved.current.fx * Math.max(0, width - diameter - MARGIN * 2);
+    const y = -saved.current.fy * Math.max(0, height - diameter - MARGIN * 2);
+    setOffset((current) => (current.x === x && current.y === y ? current : { x, y }));
+    position.setValue(saved.current.tucked ? { x: hiddenX(saved.current.tucked, width, diameter), y } : { x, y });
+  }, [diameter, height, position, spotLoaded, width]);
+
+  const remember = (x: number, y: number, side: 'left' | 'right' | null) => {
+    const { width: w, height: h, diameter: d } = latest.current;
+    const roomX = Math.max(0, w - d - MARGIN * 2);
+    const roomY = Math.max(0, h - d - MARGIN * 2);
+    saved.current = { fx: roomX ? clamp(-x / roomX, 0, 1) : 0, fy: roomY ? clamp(-y / roomY, 0, 1) : 0, tucked: side };
+    if (spotKey) saveSpot(spotKey, saved.current);
+  };
+  const rememberRef = useRef(remember);
+  rememberRef.current = remember;
+
+  /** Slides the button out of sight into a side and shows the line there. */
+  const tuck = (side: 'left' | 'right', y: number) => {
+    const { width: w, diameter: d } = latest.current;
+    setOpen(false);
+    setOffset((current) => ({ x: side === 'right' ? 0 : -Math.max(0, w - d - MARGIN * 2), y: current.y === y ? current.y : y }));
+    rememberRef.current(side === 'right' ? 0 : -Math.max(0, w - d - MARGIN * 2), y, side);
+    setTucked(side);
+    Animated.parallel([
+      Animated.timing(position, { toValue: { x: hiddenX(side, w, d), y }, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(lineIn, { toValue: 1, duration: 260, delay: 120, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+    ]).start();
+  };
+  const tuckRef = useRef(tuck);
+  tuckRef.current = tuck;
+
+  /** Tapping the line: the button springs back out to the edge it was tucked into. */
+  const untuck = () => {
+    if (!tucked) return;
+    remember(offset.x, offset.y, null);
+    setTucked(null);
+    Animated.parallel([
+      Animated.timing(lineIn, { toValue: 0, duration: 140, useNativeDriver: true }),
+      Animated.spring(position, { toValue: offset, useNativeDriver: true, stiffness: 240, damping: 18 }),
+    ]).start();
+  };
 
   // While open the button may sit nudged in from the edges so the whole fan fits around it.
   const fabLeftNow = width - MARGIN - diameter + offset.x;
@@ -386,9 +455,16 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
             setOpen((value) => !value);
             return;
           }
-          const x = clamp(start.x + gesture.dx, -Math.max(0, w - d - MARGIN * 2), 0);
+          moved.current = true;
+          const minX = -Math.max(0, w - d - MARGIN * 2);
+          const rawX = start.x + gesture.dx;
           const y = clamp(start.y + gesture.dy, -Math.max(0, h - d - MARGIN * 2), 0);
+          // Pushed past a side: it tucks into that side, leaving a line to bring it back.
+          if (rawX > d * TUCK_PAST) return tuckRef.current('right', y);
+          if (rawX < minX - d * TUCK_PAST) return tuckRef.current('left', y);
+          const x = clamp(rawX, minX, 0);
           setOffset({ x, y });
+          rememberRef.current(x, y, null);
           Animated.spring(position, { toValue: { x, y }, useNativeDriver: true, bounciness: 4 }).start();
         },
         onPanResponderTerminate: () => {
@@ -458,9 +534,35 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
           </Pressable>
         </Animated.View>
       ) : null}
+      {tucked ? (
+        <Animated.View
+          style={[
+            styles.handle,
+            tucked === 'right' ? { right: 0 } : { left: 0 },
+            {
+              top: clamp(fabTop + diameter / 2 - HANDLE_LENGTH / 2, 0, Math.max(0, height - HANDLE_LENGTH)),
+              opacity: lineIn,
+              transform: [{ translateX: lineIn.interpolate({ inputRange: [0, 1], outputRange: [tucked === 'right' ? HANDLE_TOUCH : -HANDLE_TOUCH, 0] }) }],
+            },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={labels.open}
+            hitSlop={{ top: 12, bottom: 12, left: 10, right: 10 }}
+            onPress={untuck}
+            style={[styles.handleTouch, tucked === 'right' ? styles.handleRight : styles.handleLeft]}
+          >
+            <View style={styles.handleLine} />
+          </Pressable>
+        </Animated.View>
+      ) : null}
       <Animated.View
         {...responder.panHandlers}
-        accessible
+        pointerEvents={tucked ? 'none' : 'auto'}
+        accessible={!tucked}
+        accessibilityElementsHidden={!!tucked}
+        importantForAccessibility={tucked ? 'no-hide-descendants' : 'auto'}
         accessibilityRole="button"
         accessibilityLabel={open ? labels.close : labels.open}
         accessibilityState={{ expanded: open }}
@@ -475,6 +577,11 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
 
 const styles = StyleSheet.create({
   floating: { position: 'absolute', right: MARGIN, bottom: MARGIN },
+  handle: { position: 'absolute', width: HANDLE_TOUCH, height: HANDLE_LENGTH },
+  handleTouch: { flex: 1, justifyContent: 'center' },
+  handleRight: { alignItems: 'flex-end', paddingRight: 3 },
+  handleLeft: { alignItems: 'flex-start', paddingLeft: 3 },
+  handleLine: { width: HANDLE_LINE, height: HANDLE_LENGTH, borderRadius: HANDLE_LINE / 2, backgroundColor: colors.gray },
   fab: {
     alignItems: 'center',
     justifyContent: 'center',

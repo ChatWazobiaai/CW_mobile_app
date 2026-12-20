@@ -1288,6 +1288,8 @@ export default function ChatScreen() {
           {showFloating && area.height > 0 && !peerDeleted && !blockedPeer ? (
             <FloatingMenu
               size={floatingSize}
+              // One saved place for every chat: left somewhere (or tucked away), it stays there.
+              spotKey="chat"
               labels={floatingLabels}
               onAction={onFloatingAction}
               bounds={area}
