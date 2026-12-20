@@ -192,7 +192,6 @@ export const pcm: Translations = {
     comingSubtitle: "Danfo Run, Ludo, Whot, Ayo and word games",
   },
   settings: {
-    tileOpen: "Open",
     editProfile: "Edit",
     appLanguageHint: "The app own language. Eight dey inside already; AI go translate any other one the first time, e fit take one or two minutes.",
     preparingLanguage: "We dey prepare the app for this language. The first time fit take one or two minutes.",

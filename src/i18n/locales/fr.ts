@@ -192,7 +192,6 @@ export const fr: Translations = {
     comingSubtitle: "Danfo Run, Ludo, Whot, Ayo et jeux de mots",
   },
   settings: {
-    tileOpen: "Ouvrir",
     editProfile: "Modifier",
     appLanguageHint: "La langue de l'application. Huit sont intégrées ; les autres sont traduites par IA la première fois, en une ou deux minutes.",
     preparingLanguage: "Préparation de l'application dans cette langue. La première fois, cela prend une ou deux minutes.",

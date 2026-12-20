@@ -190,7 +190,6 @@ export const en = {
     comingSubtitle: "Danfo Run, Ludo, Whot, Ayo and word games",
   },
   settings: {
-    tileOpen: "Open",
     editProfile: "Edit",
     appLanguageHint: "The app's own words. Eight languages are built in; any other is translated by AI the first time, which takes a minute or two.",
     preparingLanguage: "Getting the app ready in this language. It takes a minute or two the first time.",
