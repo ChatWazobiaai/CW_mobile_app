@@ -1500,6 +1500,11 @@ export const ha: Translations = {
     emptyHint: "Gwada wani tacewa.",
   },
   browser: {
+    openHere: "Buɗe a ChatWazobia",
+    copyLink: "Kwafi hanya",
+    copied: "An kwafi hanya",
+    shareVia: "Raba ta…",
+    more: "Ƙari",
     back: "Baya",
     forward: "Gaba",
     reload: "Sake lodawa",

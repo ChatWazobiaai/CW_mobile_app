@@ -97,7 +97,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
       <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
       <Stack.Screen name="call/[id]" options={{ animation: 'fade', gestureEnabled: false, freezeOnBlur: false }} />
-      <Stack.Screen name="browser" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+      <Stack.Screen name="browser" options={{ animation: 'slide_from_bottom', gestureEnabled: true, gestureDirection: 'vertical', fullScreenGestureEnabled: false }} />
       <Stack.Screen name="guide" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="group-call" options={{ animation: 'fade', gestureEnabled: false, freezeOnBlur: false }} />
     </Stack>

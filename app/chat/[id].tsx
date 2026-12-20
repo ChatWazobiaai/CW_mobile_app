@@ -64,6 +64,7 @@ import {
   withoutShareTrigger,
 } from "@/components/chat/ShareMenu";
 import { RecordingBar } from "@/components/chat/RecordingBar";
+import { LinkActionsSheet } from "@/components/browser/LinkActionsSheet";
 import {
   Avatar,
   BackTriangle,
@@ -600,6 +601,8 @@ export default function ChatScreen() {
     [router],
   );
   const openUrl = useCallback((url: string) => openLink(router, url), [router]);
+  // Long press on a link: open here or in the phone's browser, copy or share.
+  const [linkFor, setLinkFor] = useState<string | null>(null);
   const openImage = useCallback(
     (url: string) => setViewer({ url, kind: "image" }),
     [],
@@ -990,6 +993,7 @@ export default function ChatScreen() {
             onOpenVideo={openVideo}
             onOpenViewOnce={openViewOnce}
             onOpenLink={openUrl}
+            onLinkActions={setLinkFor}
             onRecall={recall}
             onOpenContact={openContact}
             onOpenProfile={openProProfile}
@@ -1822,6 +1826,7 @@ export default function ChatScreen() {
           <View style={[styles.onceDot, viewOnce ? styles.onceDotOn : null]} />
         </Pressable>
       </Sheet>
+      <LinkActionsSheet url={linkFor} onClose={() => setLinkFor(null)} onOpenHere={openUrl} />
     </Screen>
   );
 }

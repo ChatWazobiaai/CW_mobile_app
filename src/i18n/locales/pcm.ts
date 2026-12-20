@@ -1500,6 +1500,11 @@ export const pcm: Translations = {
     emptyHint: "Try another filter.",
   },
   browser: {
+    openHere: "Open am for ChatWazobia",
+    copyLink: "Copy link",
+    copied: "Link don copy",
+    shareVia: "Share am with…",
+    more: "More",
     back: "Back",
     forward: "Forward",
     reload: "Reload",

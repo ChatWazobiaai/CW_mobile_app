@@ -1500,6 +1500,11 @@ export const yo: Translations = {
     emptyHint: "Gbìyànjú àlẹ̀mọ́ mìíràn.",
   },
   browser: {
+    openHere: "Ṣí i nínú ChatWazobia",
+    copyLink: "Da ìjápọ̀ kọ",
+    copied: "A ti da ìjápọ̀ kọ",
+    shareVia: "Pín nípasẹ̀…",
+    more: "Síi",
     back: "Padà sẹ́yìn",
     forward: "Síwájú",
     reload: "Tún gbé e",

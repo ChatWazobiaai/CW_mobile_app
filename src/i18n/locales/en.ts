@@ -1498,6 +1498,11 @@ export const en = {
     emptyHint: "Try another filter.",
   },
   browser: {
+    openHere: "Open in ChatWazobia",
+    copyLink: "Copy link",
+    copied: "Link copied",
+    shareVia: "Share via…",
+    more: "More",
     back: "Back",
     forward: "Forward",
     reload: "Reload",

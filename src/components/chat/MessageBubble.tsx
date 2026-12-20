@@ -67,6 +67,8 @@ interface MessageBubbleProps {
   onOpenViewOnce?: (message: Message) => void;
   /** Opens a web link inside the app. */
   onOpenLink?: (url: string) => void;
+  /** Long press on a link: open in the phone's browser, copy or share. */
+  onLinkActions?: (url: string) => void;
   /** Opens a shared professional profile. */
   onOpenProfile?: (userId: string) => void;
   /** My deleted text message: put its words back in the composer to edit and resend. */
@@ -134,6 +136,7 @@ function MessageBubbleBase({
   onOpenVideo,
   onOpenViewOnce,
   onOpenLink,
+  onLinkActions,
   onOpenProfile,
   onRecall,
   onOpenContact,
@@ -406,7 +409,7 @@ function MessageBubbleBase({
               {onOpenLink
                 ? splitLinks(message.text).map((part, index) =>
                     part.url ? (
-                      <BoldText key={index} fontSize={15} color={textColor} style={styles.link} onPress={() => onOpenLink(part.url!)}>
+                      <BoldText key={index} fontSize={15} color={textColor} style={styles.link} onPress={() => onOpenLink(part.url!)} onLongPress={onLinkActions ? () => onLinkActions(part.url!) : undefined}>
                         {part.text}
                       </BoldText>
                     ) : (
@@ -419,7 +422,7 @@ function MessageBubbleBase({
           {/* Received in two forms at once: the words as sent, and their translation beneath. */}
           {message.type !== 'voice' && hasTranslation && message.text ? <TranslatedText text={translation!} color={textColor} mine={mine} label={translationLabel} /> : null}
 
-          {firstLink && onOpenLink && !message.deleteTrue ? <LinkPreviewCard url={firstLink} mine={mine} onOpen={onOpenLink} /> : null}
+          {firstLink && onOpenLink && !message.deleteTrue ? <LinkPreviewCard url={firstLink} mine={mine} onOpen={onOpenLink} onLongPress={onLinkActions} /> : null}
 
           {message.gameInvite && onOpenGame ? (
             <Pressable

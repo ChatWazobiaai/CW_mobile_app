@@ -1502,6 +1502,11 @@ export const fr: Translations = {
     emptyHint: "Essayez un autre filtre.",
   },
   browser: {
+    openHere: "Ouvrir dans ChatWazobia",
+    copyLink: "Copier le lien",
+    copied: "Lien copié",
+    shareVia: "Partager via…",
+    more: "Plus",
     back: "Retour",
     forward: "Suivant",
     reload: "Recharger",

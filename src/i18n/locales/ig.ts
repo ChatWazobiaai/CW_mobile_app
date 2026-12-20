@@ -1500,6 +1500,11 @@ export const ig: Translations = {
     emptyHint: "Nwaa nzacha ọzọ.",
   },
   browser: {
+    openHere: "Mepee na ChatWazobia",
+    copyLink: "Detuo njikọ",
+    copied: "E detuola njikọ",
+    shareVia: "Kesaa site na…",
+    more: "Ọzọ",
     back: "Azụ",
     forward: "N'ihu",
     reload: "Bugharịa",
