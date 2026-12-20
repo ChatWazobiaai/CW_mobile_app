@@ -219,3 +219,16 @@ export function onNotificationTap(listener: (tap: NotificationTap) => void): () 
   const subscription = Notifications.addNotificationResponseReceivedListener((response) => listener(tapOf(response)));
   return () => subscription.remove();
 }
+
+/**
+ * Missed-call pushes that arrive while the app is open. They back up the live connection: if the
+ * "call ended" message was lost on a weak network, this still stops the call screen ringing.
+ */
+export function onMissedCallPush(listener: (callId: string) => void): () => void {
+  if (!Notifications) return () => undefined;
+  const subscription = Notifications.addNotificationReceivedListener((notification) => {
+    const data = pushDataOf(notification.request.content.data);
+    if (data?.kind === 'missedCall') listener(data.callId);
+  });
+  return () => subscription.remove();
+}

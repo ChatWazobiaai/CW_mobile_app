@@ -23,6 +23,22 @@ object CallRinger {
   private const val NOTIFICATION_ID = 4501
   private const val RING_TIMEOUT_MS = 45_000L
   private val VIBRATION = longArrayOf(0, 800, 600, 800, 600, 800, 1200)
+  /** How long a finished call is remembered, so its late push can't start ringing again. */
+  private const val ENDED_MEMORY_MS = 10 * 60_000L
+  private val ended = LinkedHashMap<String, Long>()
+
+  /** True when this call already ended here: hung up, declined, answered or missed. */
+  @Synchronized
+  fun hasEnded(callId: String): Boolean {
+    val now = System.currentTimeMillis()
+    ended.entries.removeAll { now - it.value > ENDED_MEMORY_MS }
+    return ended.containsKey(callId)
+  }
+
+  @Synchronized
+  private fun markEnded(callId: String) {
+    ended[callId] = System.currentTimeMillis()
+  }
 
   private fun manager(context: Context) = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
@@ -38,6 +54,8 @@ object CallRinger {
     declineLabel: String,
     channelName: String,
   ): Boolean {
+    // The caller hung up before this push arrived: say it was handled, so nothing rings.
+    if (hasEnded(callId)) return true
     if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
     ensureChannel(context, channelName)
 
@@ -71,6 +89,7 @@ object CallRinger {
   }
 
   fun cancel(context: Context, callId: String) {
+    markEnded(callId)
     manager(context).cancel(callId, NOTIFICATION_ID)
   }
 

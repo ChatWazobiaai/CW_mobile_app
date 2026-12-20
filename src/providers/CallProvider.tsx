@@ -10,7 +10,7 @@ import { api, toApiError } from '@/services/api';
 import { stopPlayback } from '@/services/audioPlayback';
 import { CallEngine, type ConnectionQuality } from '@/services/callEngine';
 import { CaptionLink } from '@/services/captions';
-import { dismissCallNotifications } from '@/services/notifications';
+import { dismissCallNotifications, onMissedCallPush } from '@/services/notifications';
 import { getSocket, withAck } from '@/services/socket';
 import { callAudio, callsSupported } from '@/services/webrtc';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
@@ -178,6 +178,16 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
       }, ENDED_SCREEN_MS);
     },
     [dispatch, releaseMedia, update],
+  );
+
+  // Backup for a lost "call ended" message: the missed-call push stops a call that is still ringing here.
+  useEffect(
+    () =>
+      onMissedCallPush((callId) => {
+        const current = callRef.current;
+        if (current?.session.callId === callId && current.phase === 'incoming') finish(callId, 'cancelled');
+      }),
+    [finish],
   );
 
   const createEngine = useCallback(
