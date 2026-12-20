@@ -1,14 +1,15 @@
 import { useRouter } from '@/hooks/useRouter';
-import { AtSign, Check, X, Image as ImageIcon, Phone, Smartphone, User as UserIcon, Wifi } from 'lucide-react-native';
+import { AtSign, Check, X, Image as ImageIcon, MapPin, Phone, Smartphone, User as UserIcon, Wifi } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Avatar, BoldText, Button, MediumText, RegularText, Screen, ScreenHeader } from '@/components/ui';
 import { useReduceMotion } from '@/components/home/motion';
 import { useToast } from '@/providers/ToastProvider';
 import { getSocket, withAck } from '@/services/socket';
 import { takeWaitingTap } from '@/services/tapIncoming';
+import { currentSpot } from '@/services/tapLocation';
 import { toApiError } from '@/services/api';
 import { useAppDispatch } from '@/store/hooks';
 import { openConversation } from '@/store/slices/conversationsSlice';
@@ -42,6 +43,7 @@ export default function TapConnectScreen() {
   const [incoming, setIncoming] = useState<TapRequest | null>(first);
   const [card, setCard] = useState<TapCard | null>(null);
   const [busy, setBusy] = useState(false);
+  const [noLocation, setNoLocation] = useState(false);
   const requestRef = useRef<string | null>(null);
   const fieldsRef = useRef(fields);
   const listening = step === 'nearby' || step === 'confirm' || step === 'waiting' || step === 'incoming';
@@ -59,11 +61,21 @@ export default function TapConnectScreen() {
   useEffect(() => {
     if (!listening) return;
     const socket = getSocket();
-    const open = () => {
-      withAck<TapPerson[]>((ack) => socket.emit('tap:open', { fields: fieldsRef.current }, ack))
+    let alive = true;
+    // Location narrows "nearby" to 50 m; without it, only people here with TapConnect open on this Wi‑Fi match.
+    const open = async () => {
+      const spot = await currentSpot(true);
+      if (!alive) return;
+      setNoLocation(!spot);
+      withAck<TapPerson[]>((ack) => socket.emit('tap:open', { fields: fieldsRef.current, spot: spot ?? undefined }, ack))
         .then(setPeople)
         .catch((error) => toast.showError(toApiError(error).code));
     };
+    const here = setInterval(() => {
+      void currentSpot(false).then((spot) => {
+        if (spot && alive) socket.emit('tap:here', spot, () => undefined);
+      });
+    }, 45_000);
     const onNearby = (list: TapPerson[]) => setPeople(list);
     const onIncoming = (request: TapRequest) => {
       setIncoming(request);
@@ -86,14 +98,17 @@ export default function TapConnectScreen() {
       setStep('nearby');
       toast.show(t('tapConnect.expired'), 'warning');
     };
-    open();
-    socket.on('connect', open);
+    void open();
+    const reopen = () => void open();
+    socket.on('connect', reopen);
     socket.on('tap:nearby', onNearby);
     socket.on('tap:incoming', onIncoming);
     socket.on('tap:result', onResult);
     socket.on('tap:cancelled', onCancelled);
     return () => {
-      socket.off('connect', open);
+      alive = false;
+      clearInterval(here);
+      socket.off('connect', reopen);
       socket.off('tap:nearby', onNearby);
       socket.off('tap:incoming', onIncoming);
       socket.off('tap:result', onResult);
@@ -250,6 +265,14 @@ export default function TapConnectScreen() {
         {step === 'nearby' ? (
           <>
             <Heading title={t('tapConnect.nearbyTitle')} body={t('tapConnect.nearbyBody')} />
+            {noLocation ? (
+              <Pressable accessibilityRole="button" onPress={() => void Linking.openSettings()} style={styles.locationNote}>
+                <MapPin size={18} color={GLOW} />
+                <RegularText fontSize={13} color={colors.white} style={styles.flex}>
+                  {t('tapConnect.locationOff')}
+                </RegularText>
+              </Pressable>
+            ) : null}
             <Radar />
             {people.length === 0 ? (
               <View style={styles.looking}>
@@ -712,6 +735,8 @@ const styles = StyleSheet.create({
   stepIn: { gap: 16 },
   heading: { gap: 8, marginTop: 8 },
   center: { textAlign: 'center' },
+  flex: { flex: 1 },
+  locationNote: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.lg, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: '#25C26E40' },
   looking: { alignItems: 'center', gap: 6 },
   timer: { fontVariant: ['tabular-nums'] },
   stage: { height: 260, alignItems: 'center', justifyContent: 'center' },

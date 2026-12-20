@@ -16,6 +16,7 @@ import { CallProvider } from '@/providers/CallProvider';
 import { GroupCallProvider } from '@/providers/GroupCallProvider';
 import { DialogProvider } from '@/providers/DialogProvider';
 import { useTapIncoming } from '@/hooks/useTapIncoming';
+import { useTapPresence } from '@/hooks/useTapPresence';
 import { ScheduleProvider } from '@/providers/ScheduleProvider';
 import { SocketProvider } from '@/providers/SocketProvider';
 import { CreditsProvider } from '@/providers/CreditsProvider';
@@ -82,6 +83,8 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   const hasName = useAppSelector((state) => Boolean(state.user.user?.username?.trim()));
   usePushNotifications(fontsReady && status === 'authenticated' && hasName);
   useTapIncoming(fontsReady && status === 'authenticated' && hasName);
+  const findable = useAppSelector((state) => state.user.user?.tapDiscoverable ?? true);
+  useTapPresence(fontsReady && status === 'authenticated' && hasName && findable);
 
   if (!fontsReady) return <View style={{ flex: 1, backgroundColor: colors.black }} />;
 
