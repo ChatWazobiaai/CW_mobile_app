@@ -122,16 +122,24 @@ export default function GuideScreen() {
         </View>
         <View style={styles.header}>
           <View style={styles.badge}>
-            <GuideGlyph icon="sabi" size={16} color={colors.black} />
+            <GuideGlyph icon="sabi" size={20} color={colors.black} />
           </View>
           <View style={styles.flex}>
-            <MediumText fontSize={14}>{t('help.guideTitle')}</MediumText>
-            <RegularText fontSize={12} color={colors.gray}>
-              {index + 1} / {slides.length}
+            <BoldText fontSize={17} numberOfLines={1}>
+              {t('help.guideTitle')}
+            </BoldText>
+            <RegularText fontSize={13} color={colors.gray}>
+              {t('help.stepOf', { current: index + 1, total: slides.length })}
             </RegularText>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} hitSlop={10} onPress={close}>
-            <X size={24} color={colors.white} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
+            hitSlop={8}
+            onPress={close}
+            style={({ pressed }) => [styles.close, pressed ? { opacity: 0.7 } : null]}
+          >
+            <X size={20} color={colors.white} />
           </Pressable>
         </View>
 
@@ -198,11 +206,21 @@ export default function GuideScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.black },
   flex: { flex: 1 },
-  bars: { flexDirection: 'row', gap: 4, paddingHorizontal: 10, paddingTop: 8 },
-  bar: { flex: 1, height: 3, borderRadius: 2, backgroundColor: '#FFFFFF40', overflow: 'hidden' },
-  fill: { height: 3, backgroundColor: colors.pureWhite },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingTop: 12 },
-  badge: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center' },
+  bars: { flexDirection: 'row', gap: 5, paddingHorizontal: 16, paddingTop: 10 },
+  bar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF33', overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 2, backgroundColor: colors.pureWhite },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 16,
+    marginTop: 14,
+    padding: 10,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card,
+  },
+  badge: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
   stage: { flex: 1, justifyContent: 'center', paddingHorizontal: 24 },
   content: { alignItems: 'center', gap: 14 },
   hero: { width: 120, height: 120, borderRadius: 60, backgroundColor: colors.pureWhite, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },

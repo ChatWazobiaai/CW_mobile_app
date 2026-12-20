@@ -24,7 +24,7 @@ import {
 } from "@/components/home/motion";
 import { BookOpen } from "lucide-react-native";
 
-import { Avatar, BoldText, Glass, MediumText, RegularText, Screen } from "@/components/ui";
+import { Avatar, BoldText, Glass, RegularText, Screen } from "@/components/ui";
 import { useGuideSeen } from "@/hooks/useGuideSeen";
 import { BackgroundTasks } from "@/components/home/BackgroundTasks";
 import { useAppSelector } from "@/store/hooks";
@@ -83,9 +83,17 @@ function PulsingAvatar({
           ]}
         />
       )}
-      <Avatar uri={uri ?? undefined} name={name} size={26} />
+      <Avatar uri={uri ?? undefined} name={name} size={46} />
     </View>
   );
+}
+
+/** Good morning, afternoon or evening, by the phone's clock. */
+function greetingKey(): "home.goodMorning" | "home.goodAfternoon" | "home.goodEvening" {
+  const hour = new Date().getHours();
+  if (hour < 12) return "home.goodMorning";
+  if (hour < 17) return "home.goodAfternoon";
+  return "home.goodEvening";
 }
 
 /** Soft green glow, drawn in SVG so it has no hard edge. */
@@ -313,54 +321,39 @@ export default function HomeScreen() {
   return (
     <Screen background={background} edges={["top"]}>
       <View style={styles.content}>
-        <Animated.View style={[styles.welcomeRow, rise(welcomeIn!, -18)]}>
+        <Animated.View style={[styles.topBar, rise(welcomeIn!, -18)]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("settings.profile")}
             onPress={() => router.push("/settings/profile")}
             onPressIn={welcomePress.onPressIn}
             onPressOut={welcomePress.onPressOut}
-            style={styles.welcomeHit}
+            style={styles.identity}
           >
-            <Animated.View
-              style={{ transform: [{ scale: welcomePress.scale }] }}
-            >
-              <Glass tone="dark" style={styles.welcome}>
-                <PulsingAvatar
-                  uri={user?.profilePictureUrl}
-                  name={user?.username ?? ""}
-                  run={!reduce}
-                />
-                <RegularText
-                  fontSize={13}
-                  color={colors.gray}
-                  numberOfLines={1}
-                  style={styles.welcomeText}
-                >
-                  {t("home.welcomeGreeting")}{" "}
-                  <BoldText fontSize={13} color={colors.white}>
-                    {user?.username ?? ""}
-                  </BoldText>
+            <Animated.View style={[styles.identityInner, { transform: [{ scale: welcomePress.scale }] }]}>
+              <PulsingAvatar uri={user?.profilePictureUrl} name={user?.username ?? ""} run={!reduce} />
+              <View style={styles.identityText}>
+                <RegularText fontSize={13} color={colors.gray} numberOfLines={1}>
+                  {t(greetingKey())}
                 </RegularText>
-              </Glass>
+                <BoldText fontSize={19} color={colors.white} numberOfLines={1}>
+                  {user?.username ?? ""}
+                </BoldText>
+              </View>
             </Animated.View>
           </Pressable>
-          {/* Pinned guide: a status ring that stays bright until the tour has been watched. */}
+          {/* Pinned guide: a dot stays on it until the tour has been watched. */}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("help.guide")}
             accessibilityHint={t("help.guideHint")}
             onPress={() => router.push("/guide")}
-            style={({ pressed }) => [styles.welcomeHit, { opacity: pressed ? 0.7 : 1 }]}
+            style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
           >
-            <Glass tone="dark" style={styles.guide}>
-              <View style={[styles.guideRing, { borderColor: guideSeen === false ? colors.pureWhite : "#FFFFFF4D" }]}>
-                <BookOpen size={15} color={colors.white} />
-              </View>
-              <MediumText fontSize={13} color={colors.white}>
-                {t("help.guide")}
-              </MediumText>
+            <Glass tone="dark" style={styles.round}>
+              <BookOpen size={20} color={colors.white} />
             </Glass>
+            {guideSeen === false ? <View style={styles.newDot} /> : null}
           </Pressable>
         </Animated.View>
         <BackgroundTasks />
@@ -405,28 +398,19 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   content: { flex: 1, alignItems: "center", paddingBottom: 96 },
-  welcomeHit: { marginTop: 10 },
-  welcomeRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  guide: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: radius.md, paddingVertical: 6, paddingLeft: 6, paddingRight: 12 },
-  guideRing: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  welcome: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderRadius: radius.md,
-    paddingVertical: 6,
-    paddingLeft: 6,
-    paddingRight: 14,
-    maxWidth: 260,
-  },
-  welcomeText: { flexShrink: 1 },
+  topBar: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10 },
+  identity: { flex: 1 },
+  identityInner: { flexDirection: "row", alignItems: "center", gap: 12 },
+  identityText: { flex: 1, gap: 1 },
+  round: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
+  newDot: { position: "absolute", top: 2, right: 2, width: 11, height: 11, borderRadius: 6, backgroundColor: colors.pureWhite, borderWidth: 2, borderColor: colors.black },
   avatarWrap: { alignItems: "center", justifyContent: "center" },
   avatarRing: {
     position: "absolute",
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1.5,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 2,
     borderColor: ACCENT,
   },
   wheel: { flex: 1, justifyContent: "center" },

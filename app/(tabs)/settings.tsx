@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from "@/hooks/useRouter";
-import { ArrowLeftRight, CircleHelp, Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, Volume2, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Phone, Mail, Megaphone, Gamepad2, Radar, UsersRound, ChevronRight } from 'lucide-react-native';
+import { ArrowLeftRight, CircleHelp, Coins, FileText, Globe, Languages, LogOut, Server, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Users, Eye, Volume2, HardDrive, PhoneCall, AtSign, IdCard, KeyRound, Ban, ShieldAlert, Siren, Phone, Mail, Megaphone, Gamepad2, Radar, UsersRound, ChevronRight } from 'lucide-react-native';
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Switch, View, AppState } from 'react-native';
 
@@ -40,6 +40,7 @@ export default function SettingsScreen() {
   const dialog = useDialog();
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.user.user);
+  const emergencyCount = user?.emergencyContacts?.length ?? 0;
   const languageName = useLanguageName();
 
   const toggleAutoTranslate = async (value: boolean) => {
@@ -341,6 +342,13 @@ export default function SettingsScreen() {
         </SettingsGroup>
 
         <SettingsGroup title={t("settings.safetyGroup")}>
+          <SettingsRow
+            icon={<Siren size={18} color={colors.primary} />}
+            title={t('emergency.title')}
+            hint={t('emergency.settingsHint')}
+            value={emergencyCount > 0 ? String(emergencyCount) : undefined}
+            onPress={() => router.push('/emergency')}
+          />
           <SettingsRow
             icon={<ShieldAlert size={18} color={colors.primary} />}
             title={t('warnings.title')}
