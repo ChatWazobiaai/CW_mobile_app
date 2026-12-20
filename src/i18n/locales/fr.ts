@@ -387,6 +387,7 @@ export const fr: Translations = {
     searchNewer: "Résultat plus récent",
     placeholder: 'Écrivez un message…',
     typing: 'écrit…',
+    recordingVoice: "enregistre un message vocal…",
     sending: 'Envoi',
     sent: 'Envoyé',
     delivered: 'Distribué',

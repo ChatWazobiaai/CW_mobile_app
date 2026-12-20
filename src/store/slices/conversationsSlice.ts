@@ -13,9 +13,11 @@ interface ConversationsState {
   error: LocalErrorCode | null;
   /** Conversation ids whose peer is typing right now. */
   typing: Record<string, boolean>;
+  /** Conversation ids whose peer is recording a voice note right now. */
+  recording: Record<string, boolean>;
 }
 
-const initialState: ConversationsState = { items: [], loading: false, loaded: false, error: null, typing: {} };
+const initialState: ConversationsState = { items: [], loading: false, loaded: false, error: null, typing: {}, recording: {} };
 
 const byRecency = (a: Conversation, b: Conversation) => b.updatedAt.localeCompare(a.updatedAt);
 
@@ -67,9 +69,10 @@ const conversationsSlice = createSlice({
       const conversation = state.items.find((item) => item.messagesArrayID === action.payload);
       if (conversation) conversation.unreadCount = 0;
     },
-    typingChanged(state, action: PayloadAction<{ groupId: string; isTyping: boolean }>) {
-      if (action.payload.isTyping) state.typing[action.payload.groupId] = true;
-      else delete state.typing[action.payload.groupId];
+    typingChanged(state, action: PayloadAction<{ groupId: string; isTyping: boolean; activity?: 'typing' | 'recording' }>) {
+      const map = action.payload.activity === 'recording' ? state.recording : state.typing;
+      if (action.payload.isTyping) map[action.payload.groupId] = true;
+      else delete map[action.payload.groupId];
     },
     peerPresence(state, action: PayloadAction<PresencePayload>) {
       for (const conversation of state.items) {

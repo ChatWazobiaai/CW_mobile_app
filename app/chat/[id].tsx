@@ -164,6 +164,15 @@ export default function ChatScreen() {
 
   const params = useLocalSearchParams<{ id: string }>();
   const messagesArrayID = typeof params.id === "string" ? params.id : "";
+  // While I hold the mic, the other side sees "recording a voice note…" (like "typing…").
+  useEffect(() => {
+    if (!recorder.recording) return undefined;
+    const socket = getSocket();
+    socket.emit("typing", { groupId: messagesArrayID, isTyping: true, activity: "recording" });
+    return () => {
+      socket.emit("typing", { groupId: messagesArrayID, isTyping: false, activity: "recording" });
+    };
+  }, [messagesArrayID, recorder.recording]);
   // The app blocks the picture itself; if someone still tries, the others in this chat are told.
   useEffect(() => {
     if (!messagesArrayID) return;
@@ -195,6 +204,9 @@ export default function ChatScreen() {
   );
   const peerTyping = useAppSelector(
     (state) => state.conversations.typing[messagesArrayID] === true,
+  );
+  const peerRecording = useAppSelector(
+    (state) => state.conversations.recording[messagesArrayID] === true,
   );
   const translationOn = useAppSelector(
     (state) => state.preferences.translationOn,
@@ -997,6 +1009,8 @@ export default function ChatScreen() {
   const blockedPeer = !isGroup && Boolean(receiverId) && isBlocked(receiverId);
   const subtitle = peerDeleted
     ? t("chat.accountDeleted")
+    : peerRecording
+    ? t("chat.recordingVoice")
     : peerTyping
     ? t("chat.typing")
     : isGroup

@@ -387,6 +387,7 @@ export const ha: Translations = {
     searchNewer: "Sabo",
     placeholder: "Rubuta saƙo…",
     typing: "yana rubutu…",
+    recordingVoice: "yana naɗar saƙon murya…",
     sending: "Ana aikawa",
     sent: "An aika",
     delivered: "Ya isa",

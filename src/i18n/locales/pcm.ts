@@ -387,6 +387,7 @@ export const pcm: Translations = {
     searchNewer: "Newer one",
     placeholder: "Type message…",
     typing: "dey type…",
+    recordingVoice: "dey record voice note…",
     sending: "E dey send",
     sent: "E don send",
     delivered: "E don land",

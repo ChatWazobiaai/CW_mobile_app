@@ -385,6 +385,7 @@ export const en = {
     searchNewer: "Newer match",
     placeholder: 'Type a message…',
     typing: 'typing…',
+    recordingVoice: "recording a voice note…",
     sending: 'Sending',
     sent: 'Sent',
     delivered: 'Delivered',

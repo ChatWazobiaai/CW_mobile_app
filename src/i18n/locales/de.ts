@@ -387,6 +387,7 @@ export const de: Translations = {
     searchNewer: "Neuerer Treffer",
     placeholder: 'Nachricht schreiben…',
     typing: 'schreibt…',
+    recordingVoice: "nimmt eine Sprachnachricht auf…",
     sending: 'Wird gesendet',
     sent: 'Gesendet',
     delivered: 'Zugestellt',

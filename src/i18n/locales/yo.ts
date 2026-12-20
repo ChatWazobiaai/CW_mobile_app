@@ -387,6 +387,7 @@ export const yo: Translations = {
     searchNewer: "Èyí tó tuntun",
     placeholder: "Kọ ìfiránṣẹ́…",
     typing: "ń kọ̀wé…",
+    recordingVoice: "ń gba ohùn sílẹ̀…",
     sending: "Ń fi ránṣẹ́",
     sent: "A ti fi ránṣẹ́",
     delivered: "Ó ti dé",

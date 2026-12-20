@@ -387,6 +387,7 @@ export const ig: Translations = {
     searchNewer: "Nke ọhụrụ",
     placeholder: "Dee ozi…",
     typing: "na-ede…",
+    recordingVoice: "na-edekọ ozi olu…",
     sending: "Na-eziga",
     sent: "Ezigala",
     delivered: "Eruola",

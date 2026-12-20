@@ -53,7 +53,7 @@ export default function ChatsScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const userId = useAppSelector((state) => state.user.user?._id ?? null);
-  const { items, loaded, typing } = useAppSelector((state) => state.conversations);
+  const { items, loaded, typing, recording } = useAppSelector((state) => state.conversations);
   const [query, setQuery] = useState('');
   const [hiddenMatches, setHiddenMatches] = useState<Conversation[]>(NO_CHATS);
   const searchHasPhrase = useAppSelector((state) => Boolean(state.user.user?.hasHiddenPhrase && state.user.user.hiddenChatCount > 0));
@@ -318,7 +318,8 @@ export default function ChatsScreen() {
 
   const renderItem = ({ item }: { item: Conversation }) => {
     const last = item.lastMessage;
-    const isTyping = typing[item.messagesArrayID] === true;
+    const isRecording = recording[item.messagesArrayID] === true;
+    const isTyping = isRecording || typing[item.messagesArrayID] === true;
     const mine = last?.senderId === userId;
     const id = item.messagesArrayID;
     const isPinned = pinned.includes(id);
@@ -372,7 +373,9 @@ export default function ChatsScreen() {
                 numberOfLines={1}
                 style={styles.previewText}
               >
-                {isTyping
+                {isRecording
+                  ? t('chat.recordingVoice')
+                  : isTyping
                   ? t('chat.typing')
                   : last?.callLog && !last.deleteTrue
                     ? `${callLogTitle(last.callLog, mine, t)}${last.callLog.outcome === 'completed' ? ` · ${formatCallDuration(last.callLog.durationSeconds)}` : ''}`
