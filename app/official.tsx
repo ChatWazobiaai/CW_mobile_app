@@ -1,7 +1,7 @@
 import { Megaphone, Send, Trash2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { LinkActionsSheet } from '@/components/browser/LinkActionsSheet';
 import { LinkPreviewCard } from '@/components/chat/LinkPreviewCard';
@@ -105,7 +105,8 @@ export default function OfficialChatScreen() {
   return (
     <Screen>
       <ScreenHeader title="ChatWazobia AI" subtitle={t('official.subtitle')} />
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0}>
+      {/* Same as the chats: the composer rides up on the keyboard on both phones. */}
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         {messages === null ? (
           <View style={styles.center}>
             <ProgressBar style={styles.loader} accessibilityLabel={t('common.loading')} />
@@ -120,6 +121,8 @@ export default function OfficialChatScreen() {
           <FlatList
             inverted
             data={messages}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
             keyExtractor={(item) => item._id}
             contentContainerStyle={styles.list}
             ListFooterComponent={header}
