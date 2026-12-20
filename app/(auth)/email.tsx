@@ -1,6 +1,6 @@
 import { useRouter } from '@/hooks/useRouter';
 import { Mail } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -27,7 +27,11 @@ export default function EmailScreen() {
   const [email, setEmail] = useState('');
   const [sending, setSending] = useState(false);
 
+  // A second tap before the first answer would ask for a second code.
+  const inFlight = useRef(false);
   const send = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     const value = email.trim();
     setSending(true);
     try {
@@ -37,6 +41,7 @@ export default function EmailScreen() {
     } catch (caught) {
       toast.showError(codeOf(caught));
     } finally {
+      inFlight.current = false;
       setSending(false);
     }
   };
