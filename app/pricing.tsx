@@ -1,5 +1,10 @@
 import { Check, Clock, Coins, Crown, Gem, Rocket, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
+import { useRouter } from '@/hooks/useRouter';
+import { useDialog } from '@/providers/DialogProvider';
+import { useToast } from '@/providers/ToastProvider';
+import { api, toApiError } from '@/services/api';
+import { formatDay } from '@/utils/time';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -20,9 +25,10 @@ interface Plan {
 }
 
 const PLANS: Plan[] = [
-  { key: 'free', icon: Rocket, price: '$0', daily: 50, perks: ['free1', 'free2', 'free3'] },
-  { key: 'plus', icon: Gem, price: '$9.99', daily: 600, perks: ['plus1', 'plus2', 'plus3', 'plus4'], featured: true },
-  { key: 'vip', icon: Crown, price: '$19.99', daily: null, perks: ['vip1', 'vip2', 'vip3', 'vip4'] },
+  { key: 'free', icon: Rocket, price: '₦0', daily: 50, perks: ['free1', 'free2', 'free3'] },
+  { key: 'plus', icon: Gem, price: '₦2,500', daily: 250, perks: ['plus1', 'plus2', 'plus3', 'plus4'], featured: true },
+  // Sold as unlimited, with a fair-use limit of 2,500 credits a day.
+  { key: 'vip', icon: Crown, price: '₦9,999', daily: null, perks: ['vip1', 'vip2', 'vip3', 'vip4'] },
 ];
 
 const ACTIONS: CreditAction[] = ['translate', 'captions', 'assistant', 'studio'];
@@ -31,6 +37,43 @@ export default function PricingScreen() {
   const { t } = useTranslation();
   const { credits } = useCredits();
   const [comingSoon, setComingSoon] = useState<Plan | null>(null);
+  const [starting, setStarting] = useState<CreditPlan | null>(null);
+  const router = useRouter();
+  const dialog = useDialog();
+  const toast = useToast();
+  const { refresh } = useCredits();
+
+  const subscribe = async (plan: Plan) => {
+    if (plan.key === 'free' || starting) return;
+    if (!credits?.billing) {
+      setComingSoon(plan);
+      return;
+    }
+    setStarting(plan.key);
+    try {
+      const checkout = await api.billingCheckout(plan.key);
+      router.push({ pathname: '/checkout', params: checkout });
+    } catch (error) {
+      toast.showError(toApiError(error).code);
+    }
+    setStarting(null);
+  };
+
+  const cancelRenewal = () =>
+    dialog.confirm({
+      title: t('billing.cancelTitle'),
+      message: t('billing.cancelBody', { date: credits?.planUntil ? formatDay(credits.planUntil) : '' }),
+      confirmLabel: t('billing.cancelConfirm'),
+      onConfirm: () => {
+        api
+          .billingCancel()
+          .then(() => {
+            refresh();
+            toast.show(t('billing.cancelled'), 'success');
+          })
+          .catch((error: unknown) => toast.showError(toApiError(error).code));
+      },
+    });
   const current = credits?.plan ?? 'free';
   const unlimited = credits !== null && credits.balance === null;
   const fraction = credits?.balance != null && credits.allowance ? credits.balance / credits.allowance : 0;
@@ -89,7 +132,7 @@ export default function PricingScreen() {
                 <View style={styles.flex}>
                   <BoldText fontSize={18}>{t(`credits.plan.${plan.key}`)}</BoldText>
                   <RegularText fontSize={13} color={colors.gray}>
-                    {plan.daily === null ? t('credits.unlimitedDaily') : t('credits.daily', { count: plan.daily })}
+                    {plan.daily === null ? t('billing.fairUse') : t('credits.daily', { count: plan.daily })}
                   </RegularText>
                 </View>
                 {plan.featured ? (
@@ -116,13 +159,24 @@ export default function PricingScreen() {
                   </View>
                 ))}
               </View>
+              {mine && plan.key !== 'free' && credits?.planUntil ? (
+                <RegularText fontSize={13} color={colors.gray}>
+                  {t(credits.renewing ? 'billing.renewsOn' : 'billing.endsOn', { date: formatDay(credits.planUntil) })}
+                </RegularText>
+              ) : null}
               {mine ? (
-                <Button title={t('credits.currentPlan')} variant="outline" disabled onPress={() => undefined} />
+                <>
+                  <Button title={t('credits.currentPlan')} variant="outline" disabled onPress={() => undefined} />
+                  {plan.key !== 'free' && credits?.renewing ? (
+                    <Button title={t('billing.cancelRenewal')} variant="outline" onPress={cancelRenewal} />
+                  ) : null}
+                </>
               ) : plan.key === 'free' ? null : (
                 <Button
-                  title={t('credits.subscribe')}
+                  title={starting === plan.key ? t('billing.starting') : t('credits.subscribe')}
                   variant={plan.featured ? 'primary' : 'light'}
-                  onPress={() => setComingSoon(plan)}
+                  disabled={starting !== null}
+                  onPress={() => void subscribe(plan)}
                 />
               )}
             </View>

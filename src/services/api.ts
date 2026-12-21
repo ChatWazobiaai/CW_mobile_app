@@ -377,6 +377,12 @@ export const api = {
   deleteProProfile: () => request<unknown>({ method: 'DELETE', url: '/api/pro-profile/me' }),
   getProProfile: (userId: string) => request<{ profile: PublicProProfile }>({ method: 'GET', url: `/api/pro-profile/${userId}` }).then((data) => data.profile),
   getCredits: () => request<{ credits: CreditBalance }>({ method: 'GET', url: '/api/credits' }).then((result) => result.credits),
+  /** Starts paying for a monthly plan: Paystack's page to open, and the address it returns to when done. */
+  billingCheckout: (plan: 'plus' | 'vip') =>
+    request<{ url: string; reference: string; returnUrl: string }>({ method: 'POST', url: '/api/billing/checkout', data: { plan } }),
+  billingVerify: (reference: string) =>
+    request<{ credits: CreditBalance }>({ method: 'POST', url: '/api/billing/verify', data: { reference }, timeout: 30_000 }).then((result) => result.credits),
+  billingCancel: () => request<{ credits: CreditBalance }>({ method: 'POST', url: '/api/billing/cancel' }).then((result) => result.credits),
   captionToken: (callId: string) =>
     request<CaptionToken>({ method: 'POST', url: `/api/calls/${encodeURIComponent(callId)}/captions/token` }),
   getIceServers: () =>

@@ -105,6 +105,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Screen name="browser" options={{ animation: 'slide_from_bottom', gestureEnabled: true, gestureDirection: 'vertical', fullScreenGestureEnabled: false }} />
       <Stack.Screen name="guide" options={{ animation: 'fade', gestureEnabled: false }} />
       <Stack.Screen name="sabi-talk" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
+      <Stack.Screen name="checkout" options={{ animation: 'slide_from_bottom', gestureEnabled: false }} />
       <Stack.Screen name="group-call" options={{ animation: 'fade', gestureEnabled: false, freezeOnBlur: false }} />
     </Stack>
   );
