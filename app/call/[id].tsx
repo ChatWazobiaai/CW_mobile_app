@@ -228,12 +228,11 @@ export default function CallScreen() {
 
   // The call controls live on the floating button, as in the chat: always four of them.
   // Switching camera and adding people sit at the top right instead.
-  type CallAction = 'speaker' | 'camera' | 'mute' | 'toVideo' | 'end' | 'accept';
+  // On video calls the middle button itself turns my camera off and on; its old spot flips the camera.
+  type CallAction = 'speaker' | 'flip' | 'mute' | 'toVideo' | 'end' | 'accept';
   const callItems: FloatingItem<CallAction>[] = [
     { action: 'speaker', icon: current.speakerOn ? Volume2 : VolumeX, active: current.speakerOn },
-    video
-      ? { action: 'camera', icon: current.cameraOff ? VideoOff : Video, active: !current.cameraOff }
-      : { action: 'toVideo', icon: Video },
+    video ? { action: 'flip', icon: SwitchCamera } : { action: 'toVideo', icon: Video },
     { action: 'mute', icon: current.muted ? MicOff : Mic, active: current.muted },
     { action: 'end', icon: PhoneOff, tone: 'danger' },
   ];
@@ -250,7 +249,7 @@ export default function CallScreen() {
   ];
   const callLabels = {
     speaker: t('calls.speaker'),
-    camera: t('calls.camera'),
+    flip: t('calls.switchCamera'),
     toVideo: t('calls.upgradeToVideo'),
     mute: t(current.muted ? 'calls.unmute' : 'calls.mute'),
     end: t(phase === 'incoming' ? 'calls.decline' : 'calls.end'),
@@ -260,7 +259,10 @@ export default function CallScreen() {
   };
   const onCallAction = (action: CallAction) => {
     if (action === 'speaker') toggleSpeaker();
-    else if (action === 'camera') toggleCamera();
+    else if (action === 'flip') {
+      if (current.cameraOff) toast.show(t('calls.cameraOffFlip'));
+      else switchCamera();
+    }
     else if (action === 'toVideo') {
       // The other person is asked first; their yes turns my camera on.
       if (phase === 'active') requestVideo();
@@ -459,7 +461,9 @@ export default function CallScreen() {
       {phase !== 'incoming' && phase !== 'ended' && area.height > 0 ? (
         <FloatingMenu
           size={floatingSize}
-          icon={video ? Video : Phone}
+          icon={video ? (current.cameraOff ? VideoOff : Video) : Phone}
+          onCenterTap={video ? toggleCamera : undefined}
+          centerLabel={t(current.cameraOff ? 'calls.cameraOn' : 'calls.cameraOff')}
           items={callItems}
           labels={callLabels}
           onAction={onCallAction}

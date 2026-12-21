@@ -48,6 +48,10 @@ interface FloatingMenuProps<A extends string = FloatingAction> {
   lockLabel?: string;
   /** Remember where the button was left, under this name, in every screen that shares it. */
   spotKey?: string;
+  /** While the fan is open, a tap on the button calls this instead of closing it (a tap outside still closes). */
+  onCenterTap?: () => void;
+  /** Read out for the button while the fan is open and it has its own job. */
+  centerLabel?: string;
 }
 
 /** How far up the finger slides, while holding, to lock the recording. */
@@ -258,7 +262,7 @@ function Fan({
  * Round floating button (chat and calls screens). Drag it anywhere inside `bounds`; a tap (a touch
  * that does not travel) fans out its actions in an arc that opens towards free space.
  */
-export function FloatingMenu<A extends string = FloatingAction>({ size, labels, onAction, bounds, items: given, icon = Mic, keepOpen, onHoldStart, onHoldEnd, onHoldLock, lockLabel, spotKey }: FloatingMenuProps<A>) {
+export function FloatingMenu<A extends string = FloatingAction>({ size, labels, onAction, bounds, items: given, icon = Mic, keepOpen, onHoldStart, onHoldEnd, onHoldLock, lockLabel, spotKey, onCenterTap, centerLabel }: FloatingMenuProps<A>) {
   const items = (given ?? CHAT_ITEMS) as FloatingItem[];
   const diameter = floatingMenuDiameter(size);
   const [open, setOpen] = useState(false);
@@ -383,6 +387,11 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
   };
   const untuckRef = useRef(untuck);
   untuckRef.current = untuck;
+  // The pan responder is made once: it reads these to know the menu's state now.
+  const openRef = useRef(open);
+  openRef.current = open;
+  const centerTapRef = useRef(onCenterTap);
+  centerTapRef.current = onCenterTap;
 
   // While open the button may sit nudged in from the edges so the whole fan fits around it.
   const fabLeftNow = width - MARGIN - diameter + offset.x;
@@ -471,6 +480,7 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
           const { offset: start, width: w, height: h, diameter: d } = latest.current;
           if (Math.abs(gesture.dx) <= TAP_SLOP && Math.abs(gesture.dy) <= TAP_SLOP) {
             if (tuckedRef.current) return untuckRef.current();
+            if (openRef.current && centerTapRef.current) return centerTapRef.current();
             // The open/close effect moves the button to where the fan fits, and back.
             setOpen((value) => !value);
             return;
@@ -560,9 +570,9 @@ export function FloatingMenu<A extends string = FloatingAction>({ size, labels, 
         {...responder.panHandlers}
         accessible
         accessibilityRole="button"
-        accessibilityLabel={open ? labels.close : labels.open}
+        accessibilityLabel={open ? (onCenterTap && centerLabel ? centerLabel : labels.close) : labels.open}
         accessibilityState={{ expanded: open }}
-        onAccessibilityTap={() => (tucked ? untuck() : setOpen((value) => !value))}
+        onAccessibilityTap={() => (tucked ? untuck() : open && onCenterTap ? onCenterTap() : setOpen((value) => !value))}
         style={[styles.floating, { transform: [...position.getTranslateTransform(), { scale: holdScale }] }]}
       >
         <Fab diameter={diameter} icon={icon} />
