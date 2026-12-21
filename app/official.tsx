@@ -15,6 +15,7 @@ import { api } from '@/services/api';
 import { getSocket } from '@/services/socket';
 import { codeOf } from '@/store/helpers';
 import { useAppSelector } from '@/store/hooks';
+import { officialReadHere } from '@/hooks/useOfficial';
 import { colors, fontFamily, radius } from '@/theme';
 import type { OfficialMessage } from '@/types/shared';
 import { formatClock, formatDay } from '@/utils/time';
@@ -35,10 +36,17 @@ export default function OfficialChatScreen() {
   const [linkFor, setLinkFor] = useState<string | null>(null);
   const open = (url: string) => openLink(router, url);
 
+  // Read on the server, and the chat list's badge clears right away.
+  const markRead = () => {
+    officialReadHere();
+    // Again once saved: a count fetched in between would bring the old number back.
+    void api.officialRead().then(officialReadHere).catch(() => undefined);
+  };
+
   const load = useCallback(async () => {
     try {
       setMessages(await api.officialMessages());
-      void api.officialRead().catch(() => undefined);
+      markRead();
     } catch (caught) {
       setMessages([]);
       toast.showError(codeOf(caught));
@@ -50,7 +58,7 @@ export default function OfficialChatScreen() {
     const socket = getSocket();
     const onMessage = (message: OfficialMessage) => {
       setMessages((current) => (current && !current.some((item) => item._id === message._id) ? [message, ...current] : current));
-      void api.officialRead().catch(() => undefined);
+      markRead();
     };
     const onChanged = () => void load();
     socket.on('official:message', onMessage);
