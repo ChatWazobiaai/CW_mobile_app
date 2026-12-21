@@ -32,8 +32,6 @@
       "bitcode": false,
       "associatedDomains": [
         "applinks:www.chatwazobiaai.com",
-        "applinks:chatwazobiaai.com",
-        "applinks:www.chatwazobiaai.com",
         "applinks:chatwazobiaai.com"
       ]
     },
@@ -85,66 +83,6 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
       ],
       "intentFilters": [
-        {
-          "action": "VIEW",
-          "autoVerify": true,
-          "data": [
-            {
-              "scheme": "https",
-              "host": "www.chatwazobiaai.com",
-              "pathPrefix": "/chat/"
-            },
-            {
-              "scheme": "https",
-              "host": "www.chatwazobiaai.com",
-              "pathPrefix": "/user/"
-            },
-            {
-              "scheme": "https",
-              "host": "www.chatwazobiaai.com",
-              "pathPrefix": "/games"
-            },
-            {
-              "scheme": "https",
-              "host": "www.chatwazobiaai.com",
-              "pathPrefix": "/open"
-            },
-            {
-              "scheme": "https",
-              "host": "chatwazobiaai.com",
-              "pathPrefix": "/chat/"
-            },
-            {
-              "scheme": "https",
-              "host": "chatwazobiaai.com",
-              "pathPrefix": "/user/"
-            },
-            {
-              "scheme": "https",
-              "host": "chatwazobiaai.com",
-              "pathPrefix": "/games"
-            },
-            {
-              "scheme": "https",
-              "host": "chatwazobiaai.com",
-              "pathPrefix": "/open"
-            },
-            {
-              "scheme": "https",
-              "host": "www.chatwazobiaai.com",
-              "pathPrefix": "/p/"
-            },
-            {
-              "scheme": "https",
-              "host": "chatwazobiaai.com",
-              "pathPrefix": "/p/"
-            }
-          ],
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ]
-        },
         {
           "action": "VIEW",
           "autoVerify": true,
